@@ -62,6 +62,15 @@ Funciona como un Middleware. Su objetivo es desacoplar los componentes para que 
 
     - **Event Loop (en main.py):** El hilo principal del sistema ejecuta un bucle infinito que monitoriza la cola. Al detectar un objeto evento, lo extrae, analiza su contenido y ejecuta la lógica de negocio correspondiente (ej. llamar al subsistema de salida).
 
+    - **Scoring de Objetos:** Cada evento recibido es evaluado mediante una heurística que suma pesos según tres variables:
+        - **Ubicación (Wpos​):** Centro (3 pts), Lateral (1 pt).
+
+        - **Gravedad (Wgrav​):** Alta (3 pts), Media (2 pts), Baja (1 pt).
+
+        - **Proximidad (Wdist​):** d < 1m (4 pts), 1m ≤ d ≤ 3m (2 pts), d > 3m (0 pts).
+
+        **Cálculo de Puntuación (P):** P=Wpos​+Wgrav​+Wdist​
+
 - **Dependencias:**
 
 ### 4. Subsistema de Salida (output_subsystem) 
