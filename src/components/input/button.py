@@ -20,17 +20,18 @@ class Button:
             pin_gpio: Número del pin en esquema BCM.
             seconds_required: Segundos que debe estar presionado para activar el callback.
         """
-        self.__ping_gpio = pin_gpio
+        self.__pin_gpio = pin_gpio
         self.__time_pulsed = time
         self.__callback = None
         GPIO.setmode(GPIO.BCM)  
-        GPIO.setup(self.__ping_gpio, GPIO.IN, pull_up_down=GPIO.PUD_UP)
+        GPIO.setup(self.__pin_gpio, GPIO.IN, pull_up_down=GPIO.PUD_UP)
 
     def __button_callback(self, pin_gpio: int):
         """Gestiona el evento de interrupción de GPIO internamente.
 
         Args:
             pin_gpio: El pin que disparó la interrupción (enviado por RPi.GPIO).
+            El parametro pin_gpio es necesario por add_event_detect()
         """
         if self.comprobar_pulsacion():
             self.__callback()   
@@ -42,7 +43,7 @@ class Button:
             callback (callable): Función sin argumentos que se ejecutará tras 
                 una pulsación válida.
         """
-        GPIO.add_event_detect(self.__ping_gpio, edge, callback=self.__button_callback, bouncetime=200)
+        GPIO.add_event_detect(self.__pin_gpio, edge, callback=self.__button_callback, bouncetime=200)
         self.__callback = callback
 
     def comprobar_pulsacion(self):  
@@ -60,7 +61,7 @@ class Button:
         init: int = time.time()
         fin: int = time.time()
 
-        while(GPIO.input(self.__ping_gpio) == GPIO.LOW  and fin - init < 3):
+        while(GPIO.input(self.__pin_gpio) == GPIO.LOW  and fin - init < 3):
             fin: int = time.time()
 
         if(fin - init >= 2):
