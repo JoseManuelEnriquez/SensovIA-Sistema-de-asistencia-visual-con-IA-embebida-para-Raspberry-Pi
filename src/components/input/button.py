@@ -35,14 +35,14 @@ class Button:
         if self.comprobar_pulsacion():
             self.__callback()   
 
-    def configurar_interrupcion(self, callback):
+    def configurar_interrupcion(self, edge, callback):
         """Registra la función a ejecutar y activa la detección de eventos.
 
         Args:
             callback (callable): Función sin argumentos que se ejecutará tras 
                 una pulsación válida.
         """
-        GPIO.add_event_detect(self.__ping_gpio, GPIO.FALLING, callback=self.__button_callback, bouncetime=200)
+        GPIO.add_event_detect(self.__ping_gpio, edge, callback=self.__button_callback, bouncetime=200)
         self.__callback = callback
 
     def comprobar_pulsacion(self):  
