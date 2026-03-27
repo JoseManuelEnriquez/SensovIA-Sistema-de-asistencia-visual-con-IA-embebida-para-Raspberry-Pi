@@ -33,10 +33,10 @@ class Button:
             pin_gpio: El pin que disparó la interrupción (enviado por RPi.GPIO).
             El parametro pin_gpio es necesario por add_event_detect()
         """
-        if self.comprobar_pulsacion():
+        if self.check_pulsed():
             self.__callback()   
 
-    def configurar_interrupcion(self, edge, callback):
+    def configure_interrupt(self, edge, callback):
         """Registra la función a ejecutar y activa la detección de eventos.
 
         Args:
@@ -46,7 +46,7 @@ class Button:
         GPIO.add_event_detect(self.__pin_gpio, edge, callback=self.__button_callback, bouncetime=200)
         self.__callback = callback
 
-    def comprobar_pulsacion(self):  
+    def check_pulsed(self):  
         """Mide la duración de la pulsación actual.
 
         Bloquea la ejecución mientras el botón está presionado para calcular

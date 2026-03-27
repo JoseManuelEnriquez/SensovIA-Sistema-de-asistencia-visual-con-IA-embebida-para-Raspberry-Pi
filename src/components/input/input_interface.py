@@ -33,9 +33,9 @@ class InputInterface:
         self.__gestor = gestor
 
         # Configuración de interrupciones de hardware
-        self.__button_sleep.configurar_interrupcion(GPIO.FALLING, self.__callback_sleep)
-        self.__button_vol_up.configurar_interrupcion(GPIO.FALLING, self.__callback_vol_up)
-        self.__button_vol_down.configurar_interrupcion(GPIO.FALLING, self.__callback_vol_down)
+        self.__button_sleep.configure_interrupt(GPIO.FALLING, self.__callback_sleep)
+        self.__button_vol_up.configure_interrupt(GPIO.FALLING, self.__callback_vol_up)
+        self.__button_vol_down.configure_interrupt(GPIO.FALLING, self.__callback_vol_down)
 
     def __callback_sleep(self):
         """Manejador de evento para el botón de suspensión.
