@@ -5,7 +5,7 @@ class InputInterface:
 
     # Anotacion: Especificar de las variables gestor y poner las funciones callbacks
     def __init__(self, gestor):
-        self.__button_sleep: Button = Button(pin_gpio=3, time=2000)
+        self.__button_sleep: Button = Button(pin_gpio=3, time=2)
         self.__button_vol_up: Button = Button(pin_gpio=4, time=0)
         self.__button_vol_down: Button = Button(pin_gpio=5, time=0)
         self.__gestor = gestor
