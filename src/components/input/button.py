@@ -61,10 +61,10 @@ class Button:
         init: int = time.time()
         fin: int = time.time()
 
-        while(GPIO.input(self.__pin_gpio) == GPIO.LOW  and fin - init < 3):
+        while(GPIO.input(self.__pin_gpio) == GPIO.LOW  and fin - init < (self.__time_pulsed+1)):
             fin: int = time.time()
 
-        if(fin - init >= 2):
+        if(fin - init >= self.__time_pulsed):
             return True
         
         return False
