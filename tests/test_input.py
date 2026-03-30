@@ -1,7 +1,19 @@
 import pytest
 from src.components.input import Button
 
-def test_init(button, mock_gpio_module):
+# =================================================================
+# FIXTURES
+# =================================================================
+
+@pytest.fixture
+def button():
+    return Button(pin_gpio=18, time=2)
+
+# =================================================================
+# TESTS: BUTTON
+# =================================================================
+
+def test_button_init(button, mock_gpio_module):
     # Comprobamos que use el modo BCM
     mock_gpio_module.setmode.assert_called_once_with(mock_gpio_module.BCM)
 
@@ -12,7 +24,7 @@ def test_init(button, mock_gpio_module):
         pull_up_down=mock_gpio_module.PUD_UP # se pone el nombre porque en el codigo se pasa igual
     )
 
-def test_configure_interrupt(button, mock_gpio_module):
+def test_button_configure_interrupt(button, mock_gpio_module):
     button.configure_interrupt(mock_gpio_module.FALLING, lambda: print("test"))
     mock_gpio_module.add_event_detect.assert_called_once_with(
         18,
@@ -21,7 +33,7 @@ def test_configure_interrupt(button, mock_gpio_module):
         bouncetime=200
     )
 
-def test_check_pulsed_success(button, mock_gpio_module, mocker):
+def test_button_check_pulsed_success(button, mock_gpio_module, mocker):
     # Simulamos que el boton esta presionado
     mock_gpio_module.input.return_value = mock_gpio_module.LOW
 
@@ -31,7 +43,7 @@ def test_check_pulsed_success(button, mock_gpio_module, mocker):
     # Se ha pulsado el tiempo suficiente
     assert button.check_pulsed() is True 
 
-def test_check_pulsed_failed(button, mock_gpio_module, mocker):
+def test_button_check_pulsed_failed(button, mock_gpio_module, mocker):
     # Simulamos que el boton esta presionado
     mock_gpio_module.input.side_effect = [
         mock_gpio_module.LOW,  # Entra al bucle
@@ -43,6 +55,8 @@ def test_check_pulsed_failed(button, mock_gpio_module, mocker):
 
     # No se ha pulsado el tiempo suficiente
     assert button.check_pulsed() is False
+
+
 
 
     
