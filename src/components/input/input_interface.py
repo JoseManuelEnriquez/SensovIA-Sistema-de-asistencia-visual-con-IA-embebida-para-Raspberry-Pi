@@ -43,19 +43,22 @@ class InputInterface:
         
         Se ejecuta cuando se detecta un flanco de bajada en el pin del botón sleep.
         """
-        pass
+        # Dejamos el parametro dato como None (por defecto), porque no se requiere enviar datos.
+        self.__handler.receive_event(Event(EventType.TOGGLE_STATE))
 
     def __callback_vol_up(self):
         """Manejador de evento para el botón de subir volumen.
         
         Se ejecuta cuando se detecta un flanco de bajada en el pin de volumen arriba.
         """
-        pass
+        # Dejamos el parametro dato como None (por defecto), porque no se requiere enviar datos.
+        self.__handler.receive_event(Event(EventType.VOL_UP))
 
     def __callback_vol_down(self):
         """Manejador de evento para el botón de bajar volumen.
         
         Se ejecuta cuando se detecta un flanco de bajada en el pin de volumen abajo.
         """
-        pass
+        # Dejamos el parametro dato como None (por defecto), porque no se requiere enviar datos.
+        self.__handler.receive_event(Event(EventType.VOL_DOWN))
 
