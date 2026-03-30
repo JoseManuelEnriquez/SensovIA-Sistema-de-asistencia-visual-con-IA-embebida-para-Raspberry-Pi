@@ -10,4 +10,6 @@ from .event_type import EventType
 
 from .events import Event
 
+from .event_handler import EventHandler
+
 __all__ = ['Event','EventType']
