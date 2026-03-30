@@ -1,4 +1,5 @@
 from button import Button
+from events import Event, EventHandler, EventType
 import RPi.GPIO as GPIO
 
 class InputInterface:
@@ -18,7 +19,7 @@ class InputInterface:
     # Anotacion: Especificar el tipo de las variables gestor y poner las funciones callbacks cuando cree la clase evento
     # y gestorEvento
 
-    def __init__(self, gestor):
+    def __init__(self, handler):
         """Inicializa la interfaz de entrada y configura las interrupciones.
 
         Args:
@@ -30,7 +31,7 @@ class InputInterface:
         self.__button_sleep: Button = Button(pin_gpio=3, time=2)
         self.__button_vol_up: Button = Button(pin_gpio=4, time=0)
         self.__button_vol_down: Button = Button(pin_gpio=5, time=0)
-        self.__gestor = gestor
+        self.__handler: EventHandler = handler
 
         # Configuración de interrupciones de hardware
         self.__button_sleep.configure_interrupt(GPIO.FALLING, self.__callback_sleep)
