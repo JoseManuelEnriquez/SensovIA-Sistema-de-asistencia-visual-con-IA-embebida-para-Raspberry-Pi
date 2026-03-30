@@ -1,5 +1,7 @@
 import pytest
 import sys
+from src.components.input import Button
+from src.components.input import InputInterface
 
 @pytest.fixture(scope="session", autouse=True)
 def mock_gpio_module(session_mocker):
@@ -15,3 +17,11 @@ def mock_gpio_module(session_mocker):
     sys.modules["RPi.GPIO"] = mock_gpio
     
     yield mock_gpio
+
+@pytest.fixture
+def button():
+    return Button(pin_gpio=18, time=2)
+
+@pytest.fixture
+def input_interface():
+    return InputInterface()
