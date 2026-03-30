@@ -18,7 +18,7 @@ class Camera(ABC):
         pass
 
     @abstractmethod
-    def __preprocess(self):
+    def _preprocess(self):
         """Realiza el tratamiento inicial de los datos crudos de la cámara.
 
         Este método debe encargarse de tareas como redimensionado, 
@@ -54,6 +54,6 @@ class Camera_wrapped(Camera):
         """
         pass
 
-    def __preprocess(self):
+    def _preprocess(self):
         """Aplica las transformaciones específicas para el sensor OAK."""
         pass
