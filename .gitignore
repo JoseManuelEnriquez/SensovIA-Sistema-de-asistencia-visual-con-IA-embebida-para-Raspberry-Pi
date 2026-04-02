@@ -1,1 +1,2 @@
 .venv
+src/components/detection/model/yolo26n.pt
