@@ -29,7 +29,7 @@ class Detector:
         self.__handler = handler
         self.__reference_list = list() # Esto es provisional
         self.__camera: Camera = Camera_wrapped() 
-        self.__session = ort.InferenceSession("modelo.onnx") # Cambiar por YOLO26
+        self.__session = ort.InferenceSession("./model/yolo26n.onnx") # Cambiar por YOLO26
 
     def detection(self):
         """Ejecuta el ciclo principal de captura y reconocimiento de objetos.
