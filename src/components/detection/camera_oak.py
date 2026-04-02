@@ -2,7 +2,7 @@ import cv2
 import depthai as dai
 import numpy as np
 
-class camera_oak:
+class Camera_oak:
     def __init__(self):
         # 1. Definir el Pipeline
         self.__pipeline = dai.Pipeline()
