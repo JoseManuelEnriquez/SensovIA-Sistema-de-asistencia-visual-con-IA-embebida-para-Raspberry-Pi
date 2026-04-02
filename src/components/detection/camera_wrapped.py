@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from camera_oak import camera_oak
+from camera_oak import Camera_oak
 
 class Camera(ABC):
     """Interfaz abstracta para la gestión de dispositivos de captura.
@@ -37,14 +37,11 @@ class Camera_wrapped(Camera):
         frame: Almacenamiento temporal del último frame capturado.
     """
     
-    def __init__(self, camera: camera_oak):
+    def __init__(self):
         """Inicia el adaptador con una instancia de cámara específica.
 
-        Args:
-            camera: Objeto de conexión con el hardware OAK.
         """
-        self.__camera = camera
-        self.__frame = None
+        self.__camera = Camera_oak()
     
     def get_frame(self):
         """Captura un frame de la cámara OAK y lo preprocesa.
@@ -52,7 +49,8 @@ class Camera_wrapped(Camera):
         Returns:
             El frame tras aplicar las transformaciones de preprocesamiento.
         """
-        pass
+        # Como la camara oak ya devuele un frame listo para el modelo no hace falta preprocess
+        return self.__camera.get_frame()
 
     def _preprocess(self):
         """Aplica las transformaciones específicas para el sensor OAK."""
