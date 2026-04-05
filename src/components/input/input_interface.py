@@ -1,5 +1,5 @@
-from button import Button
-from events import Event, EventHandler, EventType
+from .button import Button
+from components.events import Event, EventHandler, EventType
 import RPi.GPIO as GPIO
 
 class InputInterface:
