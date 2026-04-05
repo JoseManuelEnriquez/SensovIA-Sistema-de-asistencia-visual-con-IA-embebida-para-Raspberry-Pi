@@ -12,4 +12,4 @@ from .events import Event
 
 from .event_handler import EventHandler
 
-__all__ = ['Event','EventType']
+__all__ = ['Event','EventType','EventHandler']
