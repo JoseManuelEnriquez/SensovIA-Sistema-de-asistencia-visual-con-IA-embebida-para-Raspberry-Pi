@@ -1,2 +1,2 @@
-from events import EventHandler
+from events import EventHandler, Event, EventType
 from input import InputInterface
