@@ -1,6 +1,4 @@
 import pytest
-from components.input import InputInterface
-from components.events import EventType
 
 # =================================================================
 # FIXTURES
@@ -17,7 +15,7 @@ def mock_button_class(mocker):
     Este fixture intercepta la clase Button ANTES de que la 
     interfaz la use.
     """
-    return mocker.patch("components.input.Button", autospec=True)
+    return mocker.patch("components.input.input_interface.Button", autospec=True)
 
 # =================================================================
 # TESTS: INPUT_INTERFACE
@@ -32,6 +30,8 @@ a las funciones necesarias y sus argumentos.
 def test_interface_init(mock_button_class, mock_handler):
     """Verifica que la interfaz configure los botones correctamente."""
     
+    from components.input import InputInterface
+
     interface = InputInterface(mock_handler)
 
     # Comprueba que se han instanciado 3 botones
@@ -70,6 +70,10 @@ def test_interface_init(mock_button_class, mock_handler):
 
 def test_interface_callbacks_logic(mock_handler, mock_button_class):
     """Verifica la cadena completa: Callback -> Handler -> Evento Correcto."""
+    
+    from components.input import InputInterface
+    from components.events import EventType
+    
     interface = InputInterface(mock_handler)
     
     # Diccionario para mapear el método privado con el resultado esperado
