@@ -1,6 +1,6 @@
 import pytest
-from src.components.input import InputInterface
-from src.components.events import EventType
+from components.input import InputInterface
+from components.events import EventType
 
 # =================================================================
 # FIXTURES
@@ -17,7 +17,7 @@ def mock_button_class(mocker):
     Este fixture intercepta la clase Button ANTES de que la 
     interfaz la use.
     """
-    return mocker.patch("src.components.input.Button", autospec=True)
+    return mocker.patch("components.input.Button", autospec=True)
 
 # =================================================================
 # TESTS: INPUT_INTERFACE
