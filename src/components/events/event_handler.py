@@ -6,7 +6,7 @@ from components.output import AlertController
 # from components.detection import Detector
 
 class EventHandler:
-    def __init__(self, alert_controller: AlertController, detector: Detector):
+    def __init__(self, alert_controller: AlertController): #detector: Detector):
         self.__event_queue: Queue = Queue()
         self.__state: bool = True
         self.__alert_history: set = set()
