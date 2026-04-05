@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Programa principal para pruebas del componente InputInterface.
+Programa principal para pruebas del componente InputInterface sobre placa Raspberry Pi.
 Hace uso del módulo logging para un seguimiento estructurado.
 """
 
@@ -44,7 +44,8 @@ class TestEventHandler(EventHandler):
     """Manejador de eventos para las pruebas de entrada."""
     
     def __init__(self):
-        self.event_count = {
+        # Lleva la cuenta de los diferentes tipos de eventos
+        self.event_count = { 
             EventType.TOGGLE_STATE: 0,
             EventType.VOL_UP: 0,
             EventType.VOL_DOWN: 0,
@@ -54,7 +55,7 @@ class TestEventHandler(EventHandler):
     def receive_event(self, event: Event):
         elapsed = time.time() - self.start_time
         
-        # Mapeo de mensajes para evitar repetir código
+        # Mapeo de mensajes para evitar repetir código. Es una tupla donde esta el nombre del boton y el evento que provoca
         msg_map = {
             EventType.TOGGLE_STATE: ("SLEEP (GPIO 3 - 2s)", "TOGGLE_STATE"),
             EventType.VOL_UP: ("VOL_UP (GPIO 4)", "VOL_UP"),
@@ -62,7 +63,7 @@ class TestEventHandler(EventHandler):
         }
 
         if event.type in msg_map:
-            self.event_count[event.type] += 1
+            self.event_count[event.type] += 1 
             nombre, e_type = msg_map[event.type]
             # Usamos logger.info para eventos normales
             logger.info(f"✓ BOTÓN {nombre} activado | Evento: {e_type} | Total: {self.event_count[event.type]}")
@@ -85,12 +86,11 @@ class TestEventHandler(EventHandler):
         )
         logger.info(summary)
 
-
+# Necesario si queremos parar la prueba antes de tiempo
 def manejador_interrupcion(signum, frame):
     logger.warning("Interrupción detectada (Ctrl+C). Limpiando...")
     GPIO.cleanup()
     sys.exit(0)
-
 
 def main():
     logger.info("Iniciando prueba de sistema: InputInterface")
@@ -111,15 +111,12 @@ def main():
         logger.info(f"⏱️  Monitoreando durante {duracion_prueba} segundos...")
         
         while time.time() - tiempo_inicio < duracion_prueba:
-            # El feedback visual del tiempo restante lo dejamos con print 
-            # para que no llene el log de basura, usando \r para la misma línea
             restante = int(duracion_prueba - (time.time() - tiempo_inicio))
             print(f"⏳ Tiempo restante: {restante}s  ", end="\r")
             time.sleep(1)
             
     except Exception as e:
-        # logger.exception incluye automáticamente el Traceback del error
-        logger.exception("✗ Error crítico durante la ejecución:")
+        logger.exception("✗ Error crítico durante la ejecución:") # Incluye el traceback del error
     
     finally:
         handler.print_summary()
