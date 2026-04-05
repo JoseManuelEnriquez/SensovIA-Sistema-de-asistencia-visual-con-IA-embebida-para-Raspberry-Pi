@@ -3,14 +3,14 @@ from .event_type import EventType
 from multiprocessing import Process, Queue
 from queue import Empty
 from components.output import AlertController 
-from components.detection import Detector
+# from components.detection import Detector
 
 class EventHandler:
     def __init__(self, alert_controller: AlertController, detector: Detector):
         self.__event_queue: Queue = Queue()
         self.__state: bool = True
         self.__alert_history: set = set()
-        self.__detector: Detector = detector
+        # self.__detector: Detector = detector
         self.__alert_controller: AlertController = alert_controller
         self.__repetition_threshold: int = 10 # cambiar en un futuro
     def receive_event(self, event: Event):
