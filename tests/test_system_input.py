@@ -35,7 +35,7 @@ logging.basicConfig(
     format='%(asctime)s [%(levelname)s] %(message)s',
     handlers=[
         logging.StreamHandler(sys.stdout),  # Ver en consola
-        logging.FileHandler("input_test.log")  # Guardar en archivo
+        logging.FileHandler("logs/input_test.log")  # Guardar en archivo
     ]
 )
 logger = logging.getLogger(__name__)
