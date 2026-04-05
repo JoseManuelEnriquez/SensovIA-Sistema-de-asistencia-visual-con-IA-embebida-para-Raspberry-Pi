@@ -1,5 +1,5 @@
-from events import Event
-from event_type import EventType
+from .events import Event
+from .event_type import EventType
 from multiprocessing import Process, Queue
 from queue import Empty
 from components.output import AlertController 
