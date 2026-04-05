@@ -1,4 +1,4 @@
-from src.components.events.event_type import EventType
+from .event_type import EventType
 
 class Event:
     """Representa un evento del sistema para la comunicación entre módulos.
