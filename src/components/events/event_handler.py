@@ -8,8 +8,24 @@ from queue import Empty
 import time
 
 class EventHandler:
-    
+    """Manejador de eventos que coordina la detección y las alertas.
+
+    Esta clase procesa una cola de eventos (detecciones, cambios de volumen, 
+    estados del sistema) y gestiona el historial de alertas para evitar 
+    notificaciones redundantes.
+
+    Attributes:
+        detector (Detector): Componente encargado de la lógica de detección.
+        alert_controller (AlertController): Componente que gestiona las salidas de alerta.
+    """
+
     def __init__(self, detector: Detector, alert_controller: AlertController):
+        """Inicializa el EventHandler con sus dependencias y estado inicial.
+
+        Args:
+            detector: Instancia del detector de objetos.
+            alert_controller: Instancia del controlador de alertas.
+        """
         self.__event_queue: Queue = Queue()
         self.__state: bool = True # Cuando True = on, False = off
         self.__alert_history: set = set()
@@ -19,16 +35,27 @@ class EventHandler:
         self.__last_time: int = 0
 
     def receive_event(self, event: Event):
+        """Añade un nuevo evento a la cola de procesamiento si el sistema está activo.
+
+        Args:
+            event: El objeto evento a ser procesado.
+        """
         if(self.__state):
             self.__event_queue.append(event)
         
     def state_on(self):
+        """Activa el procesamiento de eventos del manejador."""
         self.__state = True
 
     def state_sleep(self):
+        """Desactiva el procesamiento de eventos del manejador."""
         self.__state = False
 
     def manage_event(self):
+        """Extrae y procesa el siguiente evento de la cola.
+
+        Si la cola está vacía, finaliza la ejecución de forma segura.
+        """
         try:
             event: Event = self.__event_queue.get_nowait() # Si la cola esta vacia, la funcion get_nowait genera una excepcion Empty
             if event.type == EventType.TOGGLE_STATE:
@@ -46,7 +73,7 @@ class EventHandler:
             return
 
     def __event_toggle_state(self):
-        # Si el estado actual es activo, pasa a modo sleep y viceversa
+        """Alterna el estado de actividad del detector, el controlador y el manejador."""
         if self.__state:
             self.__detector.state_sleep()
             self.__alert_controller.state_sleep()
@@ -57,6 +84,11 @@ class EventHandler:
             self.__state = True
 
     def __event_volume(self, event_type: EventType):
+        """Gestiona el cambio de volumen en el controlador de alertas.
+
+        Args:
+            event_type: Tipo de evento de volumen (Subir/Bajar).
+        """
         if not(self.__state):
             return
         
@@ -66,6 +98,11 @@ class EventHandler:
             self.__alert_controller.change_vol(event_type)
 
     def __event_detection(self, objects: list):
+        """Procesa una lista de objetos detectados y notifica las alertas válidas.
+
+        Args:
+            objects: Lista de instancias de Object detectadas en un frame.
+        """
         object_list: list = []
         for obj in objects: 
             if not(self.__discard_alert()):
@@ -76,7 +113,19 @@ class EventHandler:
         self.__alert_controller.notify_alerts(object_list)
 
     def __discard_alert(self, obj: Object) -> bool:
+        """Determina si una alerta debe ser descartada por redundancia.
+
+        Si ha pasado el tiempo umbral, el historial se limpia. De lo contrario,
+        se verifica si el objeto ya ha sido notificado recientemente.
+
+        Args:
+            obj: El objeto detectado que se desea evaluar.
+
+        Returns:
+            bool: True si la alerta debe ser descartada, False si es nueva.
+        """
         if time.time() - self.__last_time > self.__repetition_threshold:
+            self.__last_time = time.time()
             self.__alert_history.clear()
             self.__alert_history.add(obj)
             return False
