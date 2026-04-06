@@ -29,6 +29,14 @@ class Object:
         self.__distance = distance
         self.__severity = severity
 
+    def __hash__(self):
+        """
+        Calculamos el hash basándonos en los atributos que definen
+        'qué' es el objeto y 'dónde' está a grandes rasgos.
+        Excluimos confidence y distance porque fluctúan mucho.
+        """
+        return hash((self.__category, self.__direction, self.__severity))
+
     @property
     def category(self):
         """str: Devuelve la categoría del objeto."""
