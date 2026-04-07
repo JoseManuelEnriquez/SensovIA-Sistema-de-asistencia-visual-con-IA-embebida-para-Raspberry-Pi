@@ -4,7 +4,6 @@ import numpy as np
 from .object import Object
 from components.events import Event, EventType
 from .camera_wrapped import Camera, Camera_wrapped
-from components.events.event_handler import EventHandler
 
 class Detector:
     """Controlador principal para la detección y filtrado de objetos.
@@ -20,19 +19,20 @@ class Detector:
         camera: Interfaz de la cámara para la obtención de frames.
     """
     
-    def __init__(self, handler: EventHandler):
-        """Inicia el detector con su manejador de eventos.
+    def __init__(self):
+        """Inicia el detector y la camara.
 
-        Args:
-            handler: Instancia de EventHandler para la comunicación de eventos.
         """
         self.__state = True
-        self.__handler = handler
+        self.__callback = None
         self.__reference_list = list() # Esto es provisional
         self.__camera: Camera = Camera_wrapped() 
         self.__session = ort.InferenceSession("./model/yolo26n.onnx") # Cambiar por YOLO26
         self.CONF_THRESHOLD = 0.5
         self.INPUT_SIZE = (640, 640)
+
+    def set_callback(self, callback):
+        self.__callback = callback
 
     def detection(self):
         """Ejecuta el ciclo principal de captura y reconocimiento de objetos.
@@ -57,7 +57,8 @@ class Detector:
             prediction = outputs[0]  # Shape: (1, num_detections, 4 + num_classes)
 
             object_list = self.__apply_filter(prediction[0])
-            self.__handler.receive_event(Event(EventType.DETECTION,object_list))
+            if self.__callback:
+                self.__callback(Event(EventType.DETECTION, object_list))
 
     def state_on(self):
         """Activa el sistema de detección."""
