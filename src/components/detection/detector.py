@@ -1,9 +1,10 @@
 import onnxruntime as ort
 import cv2
 import numpy as np
-from object import Object
-from events import EventHandler, Event, EventType
-from camera_wrapped import Camera, Camera_wrapped
+from .object import Object
+from components.events import Event, EventType
+from .camera_wrapped import Camera, Camera_wrapped
+from components.events.event_handler import EventHandler
 
 class Detector:
     """Controlador principal para la detección y filtrado de objetos.

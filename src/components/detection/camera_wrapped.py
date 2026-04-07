@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from camera_oak import Camera_oak
+from .camera_oak import Camera_oak
 
 class Camera(ABC):
     """Interfaz abstracta para la gestión de dispositivos de captura.
