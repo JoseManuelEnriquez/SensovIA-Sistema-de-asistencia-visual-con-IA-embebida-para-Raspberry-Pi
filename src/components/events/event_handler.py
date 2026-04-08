@@ -27,10 +27,12 @@ class EventHandler:
             alert_controller: Instancia del controlador de alertas.
         """
         self.__event_queue: Queue = Queue()
-        self.__state: bool = True # Cuando True = on, False = off
-        self.__alert_history: set = set()
-        self.__detector: Detector = detector
         self.__alert_controller: AlertController = alert_controller
+        self.__detector: Detector = detector
+        self.__state: bool = True # Cuando True = on, False = off
+        
+        # Para control de alertas redundantes
+        self.__alert_history: set = set()
         self.__repetition_threshold: int = 10 # cambiar en un futuro
         self.__last_time: int = 0
 
@@ -69,6 +71,7 @@ class EventHandler:
             
             elif event.type == EventType.DETECTION:
                 self.__event_detection(event.data)
+
         except Empty:
             return
 
@@ -106,11 +109,39 @@ class EventHandler:
         object_list: list = []
         for obj in objects: 
             if not(self.__discard_alert()):
-                # aplicar sistema de puntuacion
+                obj.set_score(self.__calculate_scoring(obj))
                 object_list.append(obj)
 
         object_list.sort()
         self.__alert_controller.notify_alerts(object_list)
+
+    def __calculate_scoring(self, obj: Object) -> int:
+        score = 0
+
+        # Agregar peso Ubicacion
+        if obj.direction == 'center':
+            score += 3
+        else:
+            score += 1
+
+        # Agregar peso gravedad
+        if obj.severity == 'grave':
+            score += 3
+        elif obj.severity == 'medio':
+            score += 2
+        else:
+            score += 1
+
+        # Agregar peso distancia
+        if obj.distance == "cerca":
+            score += 4
+        elif obj.distance == "distancia media":
+            score += 2
+        else:
+            score += 0
+            
+        return score    
+        
 
     def __discard_alert(self, obj: Object) -> bool:
         """Determina si una alerta debe ser descartada por redundancia.
