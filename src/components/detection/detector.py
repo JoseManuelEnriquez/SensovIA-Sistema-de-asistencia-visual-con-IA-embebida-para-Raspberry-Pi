@@ -1,6 +1,8 @@
 import onnxruntime as ort
 import cv2
 import numpy as np
+import yaml
+
 from .object import Object
 from components.events import Event, EventType
 from .camera_wrapped import Camera, Camera_wrapped
@@ -25,11 +27,19 @@ class Detector:
         """
         self.__state = True
         self.__callback = None
-        self.__reference_list = list() # Esto es provisional
         self.__camera: Camera = Camera_wrapped() 
         self.__session = ort.InferenceSession("./model/yolo26n.onnx") # Cambiar por YOLO26
         self.CONF_THRESHOLD = 0.5
         self.INPUT_SIZE = (640, 640)
+        # Leemos el archivo yaml que contiene los objetos con su class_id y el riesgo
+        try:
+            with open('severity.yaml','r') as f:
+                data = yaml.safe_load(f)
+                self.__reference_list = data.get('objetos_mapeados', data)
+        except FileNotFoundError:
+            print(" Error: No se encontró el archivo de entrada.")
+        except Exception as e:
+            print(f" Ocurrió un error: {e}")
 
     def set_callback(self, callback):
         self.__callback = callback
@@ -56,6 +66,7 @@ class Detector:
             outputs = self.__session.run([output_name], {input_name: input_data})
             prediction = outputs[0]  # Shape: (1, num_detections, 4 + num_classes)
 
+            # --- Postprocesamiento ---
             object_list = self.__apply_filter(prediction[0])
             if self.__callback:
                 self.__callback(Event(EventType.DETECTION, object_list))
@@ -68,7 +79,7 @@ class Detector:
         """Pone el sistema de detección en modo de bajo consumo o pausa."""
         self.__state = False
 
-    def __apply_filter(self, detections: list): # Pensar en cambiar a set u otra estructura
+    def __apply_filter(self, detections: list):
         """Filtra la lista de objetos detectados según criterios de relevancia.
 
         Args:
@@ -81,47 +92,39 @@ class Detector:
         for det in detections:
             bbox = det[:4]           # cx, cy, w, h
             class_scores = det[4:]   # Todas las clases que el modelo detecta
-            class_id = int(np.argmax(class_scores)) # Buscamos quien tiene mayor score para obtener class_id
+            class_id = int(np.argmax(class_scores)) # Buscamos quien tiene mayor score porque ese es el class_id que nos interesa de esa caja
             confidence = float(class_scores[class_id]) # Obtenemos el nivel de confianza
             
             if confidence < self.CONF_THRESHOLD: # Si no supera un umbral, no lo contamos
                 continue
             
-            # Obtenemos coordenadas (para calcular distancias/direccion)
+            # Obtenemos coordenadas (para calcular distancias y direccion)
             cx, cy, w, h = bbox
-            if cx < 0.33: # cx esta normalizado entre 0 y 1
-                direction = "left"
-            elif cx > 0.66: 
-                direction = "right"
-            else:
-                direction = "center"
-
-            area = w * h
-            if area > 0.3:
-                distance = "muy cerca"
-            elif area > 0.1:
-                distance = "media distancia"
-            else:
-                distance = "lejos"
-
-            # Creamos el objeto detectado
+            
             obj = Object(
-                category=None,
+                category= self.__reference_list[class_id]['nombre'],
                 confidence=confidence,
-                direction=direction,
-                distance=0.0,
-                severity=None
+                direction= self.__get_direction(cx),
+                distance= self.__get_distance(w, h), 
+                severity= self.__reference_list[class_id]['riesgo']
             )
             object_list.append(obj)    
+
         return object_list
 
-    def __discard_object(self, object: Object):
-        """Determina si un objeto individual debe ser ignorado.
-
-        Args:
-            object_detected: El objeto a evaluar.
-
-        Returns:
-            bool: True si el objeto debe ser descartado, False en caso contrario.
-        """
-        pass
+    def __get_direction(self, cx) -> str:
+        if cx < 0.33:
+            return 'left'
+        elif  cx > 0.66:
+            return 'right'
+        else:
+            return 'center'
+        
+    def __get_distance(self, w, h):
+        area = w * h
+        if area > 0.3:
+            return "muy cerca"
+        elif area > 0.1:
+            return "media distancia"
+        else:
+            return "lejos"
