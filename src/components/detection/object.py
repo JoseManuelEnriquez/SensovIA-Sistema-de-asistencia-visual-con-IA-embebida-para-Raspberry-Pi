@@ -28,6 +28,7 @@ class Object:
         self.__direction = direction
         self.__distance = distance
         self.__severity = severity
+        self.__score = 0
 
     def __hash__(self):
         """
@@ -36,6 +37,12 @@ class Object:
         Excluimos confidence y distance porque fluctúan mucho.
         """
         return hash((self.__category, self.__direction, self.__severity))
+
+    def __lt__(self, obj): # Necesario para poder luego ordenar en una lista por puntuacion
+        return self.score < obj.score
+
+    def set_score(self, score):
+        self.score = score
 
     @property
     def category(self):
