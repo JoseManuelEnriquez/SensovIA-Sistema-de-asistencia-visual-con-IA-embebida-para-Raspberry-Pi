@@ -9,18 +9,43 @@ from queue import Empty
 # Simulamos el objeto detector del event_handler
 @pytest.fixture 
 def detector(mocker):
+    """Simula el objeto Detector del event_handler.
+
+    Args:
+        mocker: El objeto fixture de pytest-mock para realizar patch.
+
+    Returns:
+        MagicMock: Una instancia simulada de la clase Detector.
+    """
     mocker_class = mocker.patch('components.events.event_handler.Detector', autospec=True)
     return mocker_class.return_value # Necesario para que devuelva una instancia del objeto
 
 # Simulamos el objeto AlertController del event_handler
 @pytest.fixture
 def controller(mocker):
+    """Simula el objeto AlertController del event_handler.
+
+    Args:
+        mocker: El objeto fixture de pytest-mock para realizar patch.
+
+    Returns:
+        MagicMock: Una instancia simulada de la clase AlertController.
+    """
     mocker_class = mocker.patch('components.events.event_handler.AlertController', autospec=True)
     return mocker_class.return_value
 
 # fixture para cuando no quiera crear en la funcion test un objeto EventHandler
 @pytest.fixture
 def handler(detector, controller):
+    """Proporciona una instancia preconfigurada de EventHandler.
+
+    Args:
+        detector: El mock de la clase Detector proporcionado por la fixture.
+        controller: El mock de la clase AlertController proporcionado por la fixture.
+
+    Returns:
+        EventHandler: Una instancia real de EventHandler inyectada con mocks.
+    """
     from components.events.event_handler import EventHandler
     return EventHandler(detector, controller)
 
@@ -29,7 +54,11 @@ def handler(detector, controller):
 # =================================================================
 
 def test_handler_init(handler, detector, controller):
-    """Verifica que el handler esta en el estado inicial correcto"""
+    """Verifica que el handler se inicialice con el estado y dependencias correctos.
+
+    Comprueba que los atributos privados se asignen según los
+    valores por defecto y las dependencias inyectadas.
+    """
     assert handler._EventHandler__detector == detector
     assert handler._EventHandler__alert_controller == controller
     assert handler._EventHandler__state == True
@@ -37,14 +66,21 @@ def test_handler_init(handler, detector, controller):
     assert handler._EventHandler__last_time == 0
 
 def test_handler_state_on(handler):
+    """Verifica que el método state_on cambie el estado interno a True."""
     handler.state_on()
     assert handler._EventHandler__state == True
 
 def test_handler_state_sleep(handler):
+    """Verifica que el método state_sleep cambie el estado interno a False."""
     handler.state_sleep()
     assert handler._EventHandler__state == False 
 
 def test_handler_receive_event(handler):
+    """Verifica la inserción correcta de eventos en la cola interna.
+
+    Args:
+        handler: La instancia de EventHandler a probar.
+    """
     from components.events.events import Event
     from components.events.event_type import EventType
 
@@ -58,6 +94,15 @@ def test_handler_receive_event(handler):
     assert queue.get() == event
 
 def test_handler_manage_event(handler, mocker):
+    """Verifica el procesamiento y despacho de eventos según su tipo.
+
+    Este test simula la llegada de múltiples tipos de eventos (TOGGLE, VOL, DETECTION)
+    y asegura que el despachador llame a las funciones internas correspondientes.
+
+    Args:
+        handler: La instancia de EventHandler a probar.
+        mocker: El objeto fixture de pytest-mock.
+    """
     # 1. Mock para simular las funciones
     mock_toggle = mocker.patch('components.events.event_handler.EventHandler._event_toggle_state')
     mock_volume = mocker.patch('components.events.event_handler.EventHandler._event_volume')
@@ -101,9 +146,18 @@ def test_handler_manage_event(handler, mocker):
     mock_detection.assert_called_once_with(None)
 
 def test_handler_event_toggle_state(handler, detector, controller):
-    '''Verificamos el comportamiento de la funcion que maneja un evento TOGGLE_STATE'''
+    """Verifica la lógica de conmutación de estado entre ON y SLEEP.
+
+    Asegura que al alternar el estado, se notifique correctamente tanto al
+    detector como al controlador de alertas.
+
+    Args:
+        handler: La instancia de EventHandler a probar.
+        detector: El mock del detector inyectado.
+        controller: El mock del controlador inyectado.
+    """
     
-    # 1. Comprobamos que Estado Actual ON => Estado Sleep
+    # 1. Caso: Estado Actual ON => Cambia a SLEEP
     handler.state_on() # Esta funcion ya esta comprobada
     
     handler._event_toggle_state()
@@ -111,7 +165,7 @@ def test_handler_event_toggle_state(handler, detector, controller):
     controller.state_sleep.assert_called_once()
     assert handler._EventHandler__state == False
 
-    # 2. Comprobamos que Estado Actual Sleep => Estado ON
+    # 2. Caso: Estado Actual SLEEP => Cambia a ON
     handler.state_sleep()
 
     handler._event_toggle_state()
