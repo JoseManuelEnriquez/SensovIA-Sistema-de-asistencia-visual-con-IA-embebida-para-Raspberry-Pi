@@ -106,9 +106,13 @@ class EventHandler:
         Args:
             objects: Lista de instancias de Object detectadas en un frame.
         """
+
+        if not(self.__state):
+            return
+
         object_list: list = []
         for obj in objects: 
-            if not(self.__discard_alert()):
+            if not(self.__discard_alert(obj)):
                 obj.set_score(self.__calculate_scoring(obj))
                 object_list.append(obj)
 
