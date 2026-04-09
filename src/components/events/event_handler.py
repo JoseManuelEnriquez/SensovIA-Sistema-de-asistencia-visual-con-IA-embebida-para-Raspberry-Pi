@@ -61,21 +61,21 @@ class EventHandler:
         try:
             event: Event = self.__event_queue.get_nowait() # Si la cola esta vacia, la funcion get_nowait genera una excepcion Empty
             if event.type == EventType.TOGGLE_STATE:
-                self.__event_toggle_state()
+                self._event_toggle_state()
             
             elif event.type == EventType.VOL_UP:
-                self.__event_volume(event.type)
+                self._event_volume(event.type)
 
             elif event.type == EventType.VOL_DOWN:
-                self.__event_volume(event.type)
+                self._event_volume(event.type)
             
             elif event.type == EventType.DETECTION:
-                self.__event_detection(event.data)
+                self._event_detection(event.data)
 
         except Empty:
             return
 
-    def __event_toggle_state(self):
+    def _event_toggle_state(self):
         """Alterna el estado de actividad del detector, el controlador y el manejador."""
         if self.__state:
             self.__detector.state_sleep()
@@ -86,7 +86,7 @@ class EventHandler:
             self.__alert_controller.state_on()
             self.__state = True
 
-    def __event_volume(self, event_type: EventType):
+    def _event_volume(self, event_type: EventType):
         """Gestiona el cambio de volumen en el controlador de alertas.
 
         Args:
@@ -100,7 +100,7 @@ class EventHandler:
         else:
             self.__alert_controller.change_vol(event_type)
 
-    def __event_detection(self, objects: list):
+    def _event_detection(self, objects: list):
         """Procesa una lista de objetos detectados y notifica las alertas válidas.
 
         Args:
@@ -112,14 +112,14 @@ class EventHandler:
 
         object_list: list = []
         for obj in objects: 
-            if not(self.__discard_alert(obj)):
+            if not(self._discard_alert(obj)):
                 obj.set_score(self.__calculate_scoring(obj))
                 object_list.append(obj)
 
         object_list.sort()
         self.__alert_controller.notify_alerts(object_list)
 
-    def __calculate_scoring(self, obj: Object) -> int:
+    def _calculate_scoring(self, obj: Object) -> int:
         score = 0
 
         # Agregar peso Ubicacion
@@ -147,7 +147,7 @@ class EventHandler:
         return score    
         
 
-    def __discard_alert(self, obj: Object) -> bool:
+    def _discard_alert(self, obj: Object) -> bool:
         """Determina si una alerta debe ser descartada por redundancia.
 
         Si ha pasado el tiempo umbral, el historial se limpia. De lo contrario,
