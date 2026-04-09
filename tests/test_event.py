@@ -72,9 +72,9 @@ def test_handler_manage_event(handler, mocker):
     ]
 
     # Hacemos un mock para cada funcion privada de la clase EventHandler
-    mock_toggle = mocker.patch.object(handler, '_EventHandler__event_toggle_state')
-    mock_volume = mocker.patch.object(handler, '_EventHandler__event_volume')
-    mock_detection = mocker.patch.object(handler, '_EventHandler__event_detection')
+    mock_toggle = mocker.patch.object(handler, '_EventHandler_event_toggle_state')
+    mock_volume = mocker.patch.object(handler, '_EventHandler_event_volume')
+    mock_detection = mocker.patch.object(handler, '_EventHandler_event_detection')
 
     for e in eventos:
         handler.receive_event(e)
