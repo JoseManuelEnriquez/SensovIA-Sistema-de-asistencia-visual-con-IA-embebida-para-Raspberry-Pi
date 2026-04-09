@@ -37,13 +37,12 @@ class EventHandler:
         self.__last_time: int = 0
 
     def receive_event(self, event: Event):
-        """Añade un nuevo evento a la cola de procesamiento si el sistema está activo.
+        """Añade un nuevo evento a la cola de procesamiento.
 
         Args:
             event: El objeto evento a ser procesado.
         """
-        if(self.__state):
-            self.__event_queue.put(event)
+        self.__event_queue.put(event)
         
     def state_on(self):
         """Activa el procesamiento de eventos del manejador."""
