@@ -174,6 +174,13 @@ def test_handler_event_toggle_state(handler, detector, controller):
     assert handler._EventHandler__state == True
 
 def test_handler_event_volume(handler, controller):
+    """Verifica que el cambio de volumen solo ocurra cuando el sistema está activo.
+
+    Comprueba dos escenarios:
+    1. Si el estado es 'sleep', no se debe interactuar con el controlador de audio.
+    2. Si el estado es 'on', se deben emitir las señales de VOL_UP y VOL_DOWN
+       correctamente hacia el controlador.
+    """
     from components.events.event_type import EventType
 
     # Caso 1: State = sleep => No se cambia volumen
@@ -195,12 +202,20 @@ def test_handler_event_volume(handler, controller):
     controller.change_vol.assert_called_once_with(EventType.VOL_DOWN)
 
 def test_handler_discard_alert(handler, mocker):
+    """Valida la lógica de filtrado de alertas redundantes por tiempo y hash.
+
+    El test simula el paso del tiempo para verificar tres comportamientos:
+    1. Un objeto nuevo debe ser aceptado.
+    2. Un objeto con el mismo hash detectado inmediatamente después debe ser descartado.
+    3. Un objeto con el mismo hash detectado tras superar el umbral de tiempo 
+       debe ser aceptado nuevamente y el historial debe actualizarse.
+    """
     from components.detection.object import Object
     mock_time = mocker.patch("time.time") # Simulamos la funcion time
     
     obj_1 = Object("persona", 0.9, "center", 5.0, "grave")
     obj_2 = Object("persona", 0.8, "center", 5.5, "grave") # Mismo hash que obj_1
-    obj_3 = Object("vehiculo", 0.7, "right", 10.0, "leve")  # Hash distinto
+    obj_3 = Object("vehiculo", 0.7, "right", 10.0, "leve") # Hash distinto
 
     mock_time.side_effect = [105.0, 106.0, 107.0, 120.0] 
 
@@ -221,6 +236,11 @@ def test_handler_discard_alert(handler, mocker):
     assert len(handler._EventHandler__alert_history) == 1 # Se agrega el objeto que se acaba de introducir
 
 def test_handler_calculate_scoring(handler):
+    """Comprueba que el cálculo de prioridad (scoring) sea correcto según el objeto.
+
+    Valida que la lógica interna asigne los pesos adecuados a diferentes tipos 
+    de detecciones basándose en sus atributos (clase, distancia, gravedad).
+    """
     from components.detection.object import Object
     tests_objects =[
         (Object("persona", 0.9, "center", 'cerca', "grave"), 10),
@@ -232,7 +252,13 @@ def test_handler_calculate_scoring(handler):
         assert handler._calculate_scoring(obj) == result
 
 def test_handler_event_detection_without_discard(handler, controller, mocker):
-    '''Funcion que verifica un flujo correcto donde para facilitar no se descarta ningun objetos'''
+    """Prueba el flujo completo de detección cuando no existen descartes.
+
+    Verifica que:
+    1. No se notifiquen alertas si el sistema está en modo 'sleep'.
+    2. Se procesen, puntúen y notifiquen todos los objetos si el sistema está 'on'
+       y la función de descarte devuelve siempre falso.
+    """
     from components.detection.object import Object
     # Definicion de los objetos
     obj_1 = Object("persona", 0.9, "center", 5.0, "grave")
@@ -264,7 +290,11 @@ def test_handler_event_detection_without_discard(handler, controller, mocker):
     controller.notify_alerts.assert_called_once()
 
 def test_handler_event_detection_with_discard(handler, controller, mocker):
-    '''Funcion que verifica que se descarta una alerta redundante y se descarta'''
+    """Verifica que el flujo de detección filtre correctamente las alertas redundantes.
+
+    Este test asegura que, ante una lista de objetos detectados, solo aquellos 
+    que superan el filtro de descarte lleguen a la fase de notificación del controlador.
+    """
     from components.detection.object import Object
     # Definicion de los objetos
     obj_1 = Object("persona", 0.9, "center", 5.0, "grave")
