@@ -1,4 +1,5 @@
 import pytest
+import time
 from queue import Empty
 
 # =================================================================
@@ -57,6 +58,11 @@ def test_handler_receive_event(handler):
     assert queue.get() == event
 
 def test_handler_manage_event(handler, mocker):
+    # 3. Mock para simular las funciones
+    mock_toggle = mocker.patch('components.events.event_handler.EventHandler._event_toggle_state')
+    mock_volume = mocker.patch('components.events.event_handler.EventHandler._event_volume')
+    mock_detection = mocker.patch('components.events.event_handler.EventHandler._event_detection')
+    
     from components.events.events import Event
     from components.events.event_type import EventType
     
@@ -74,14 +80,16 @@ def test_handler_manage_event(handler, mocker):
 
     for e in eventos:
         handler.receive_event(e)
+        
+    '''
+    Al usar queue de multiprocessing, al insertar serializa los datos por lo que tarda un tiempo
+    Como estamos en un ambiente de prueba, va tan rapido que no da tiempo y da error porque get_noawait(),
+    intenta obtener un evento pero ve que esta vacio porque no dio tiempo a insertarlo
+    '''
+    time.sleep(0.1)
 
     for _ in range(len(eventos)+1): # Llamamos a manage_event tantas veces como eventos hayamos insertado
         handler.manage_event()
-
-    # 3. Mock para simular las funciones
-    mock_toggle = mocker.patch('components.events.event_handler.EventHandler._event_toggle_state')
-    mock_volume = mocker.patch('components.events.event_handler.EventHandler._event_volume')
-    mock_detection = mocker.patch('components.events.event_handler.EventHandler._event_detection')
 
     # 4. Verificamos si al hacer las 4 llamadas manage_event, se llaman a las funciones que quiero
     mock_toggle.assert_called_once()

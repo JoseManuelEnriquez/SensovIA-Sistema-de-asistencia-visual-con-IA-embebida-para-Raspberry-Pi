@@ -60,16 +60,16 @@ class EventHandler:
         """
         try:
             event: Event = self.__event_queue.get_nowait() # Si la cola esta vacia, la funcion get_nowait genera una excepcion Empty
-            if event.type == EventType.TOGGLE_STATE:
+            if event.type.value == EventType.TOGGLE_STATE.value:
                 self._event_toggle_state()
             
-            elif event.type == EventType.VOL_UP:
+            elif event.type.value == EventType.VOL_UP.value:
                 self._event_volume(event.type)
 
-            elif event.type == EventType.VOL_DOWN:
+            elif event.type.value == EventType.VOL_DOWN.value:
                 self._event_volume(event.type)
             
-            elif event.type == EventType.DETECTION:
+            elif event.type.value == EventType.DETECTION.value:
                 self._event_detection(event.data)
 
         except Empty:
