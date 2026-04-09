@@ -60,10 +60,11 @@ def test_handler_manage_event(handler, mocker):
     from components.events.events import Event
     from components.events.event_type import EventType
     
-    # Primero comprobamos que cuando esta la cola vacia, como tiene un bloque try/except la expecion no deberia de saltar
+    # 1. Comprobamos cuando la cola esta vacia. Tiene un bloque try/except para la excepcion Empty, 
+    # por lo que no deberia de saltar nada
     handler.manage_event()
 
-    # Ahora comprobamos que se manejan los eventos llamando a las funciones correctas
+    # 2. Definimos los eventos que vamos a insertar y manejar 
     eventos = [
         Event(EventType.TOGGLE_STATE, None),
         Event(EventType.VOL_UP, None),
@@ -71,18 +72,18 @@ def test_handler_manage_event(handler, mocker):
         Event(EventType.DETECTION, None),
     ]
 
-    # Hacemos un mock para cada funcion privada de la clase EventHandler
-    mock_toggle = mocker.patch.object(handler, '_EventHandler_event_toggle_state')
-    mock_volume = mocker.patch.object(handler, '_EventHandler_event_volume')
-    mock_detection = mocker.patch.object(handler, '_EventHandler_event_detection')
-
     for e in eventos:
         handler.receive_event(e)
 
     for _ in range(len(eventos)+1): # Llamamos a manage_event tantas veces como eventos hayamos insertado
         handler.manage_event()
 
-    # Verificamos si al hacer las 4 llamadas manage_event, se llaman a las funciones que quiero
+    # 3. Mock para simular las funciones
+    mock_toggle = mocker.patch('components.events.event_handler.EventHandler._event_toggle_state')
+    mock_volume = mocker.patch('components.events.event_handler.EventHandler._event_volume')
+    mock_detection = mocker.patch('components.events.event_handler.EventHandler._event_detection')
+
+    # 4. Verificamos si al hacer las 4 llamadas manage_event, se llaman a las funciones que quiero
     mock_toggle.assert_called_once()
 
     assert mock_volume.call_count == 2
