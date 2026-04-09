@@ -22,6 +22,11 @@ class Event:
         self.__type = type
         self.__data = data
 
+    def __eq__(self, other):
+        if not isinstance(other, Event):
+            return False
+        return self.type == other.type and self.data == other.data
+
     @property
     def type(self):
         """Obtiene el tipo del evento.
