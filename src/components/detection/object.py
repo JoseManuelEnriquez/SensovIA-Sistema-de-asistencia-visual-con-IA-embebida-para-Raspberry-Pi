@@ -30,6 +30,9 @@ class Object:
         self.__severity = severity
         self.__score = 0
 
+    def __eq__(self, other):
+        return self.category == other.category and self.direction == other.direction and self.severity == other.severity
+
     def __hash__(self):
         """
         Calculamos el hash basándonos en los atributos que definen
