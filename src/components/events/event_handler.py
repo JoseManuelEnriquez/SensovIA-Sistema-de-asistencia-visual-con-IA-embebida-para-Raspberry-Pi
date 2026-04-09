@@ -43,7 +43,7 @@ class EventHandler:
             event: El objeto evento a ser procesado.
         """
         if(self.__state):
-            self.__event_queue.append(event)
+            self.__event_queue.put(event)
         
     def state_on(self):
         """Activa el procesamiento de eventos del manejador."""
