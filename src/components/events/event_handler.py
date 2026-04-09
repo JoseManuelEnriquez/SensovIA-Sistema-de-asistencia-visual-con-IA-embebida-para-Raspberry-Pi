@@ -146,7 +146,6 @@ class EventHandler:
             
         return score    
         
-
     def _discard_alert(self, obj: Object) -> bool:
         """Determina si una alerta debe ser descartada por redundancia.
 
@@ -159,8 +158,9 @@ class EventHandler:
         Returns:
             bool: True si la alerta debe ser descartada, False si es nueva.
         """
-        if time.time() - self.__last_time > self.__repetition_threshold:
-            self.__last_time = time.time()
+        current_time = time.time()
+        if current_time - self.__last_time > self.__repetition_threshold:
+            self.__last_time = current_time
             self.__alert_history.clear()
             self.__alert_history.add(obj)
             return False

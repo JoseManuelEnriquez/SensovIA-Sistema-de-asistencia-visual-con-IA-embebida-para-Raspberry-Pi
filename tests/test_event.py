@@ -194,6 +194,32 @@ def test_handler_event_volume(handler, controller):
     handler._event_volume(EventType.VOL_DOWN)
     controller.change_vol.assert_called_once_with(EventType.VOL_DOWN)
 
+def test_handler_discard_alert(handler, mocker):
+    from components.detection.object import Object
+    mock_time = mocker.patch("time.time") # Simulamos la funcion time
+    
+    obj_1 = Object("persona", 0.9, "center", 5.0, "grave")
+    obj_2 = Object("persona", 0.8, "center", 5.5, "grave") # Mismo hash que obj_1
+    obj_3 = Object("vehiculo", 0.7, "right", 10.0, "leve")  # Hash distinto
+
+    mock_time.side_effect = [105.0, 106.0, 107.0, 120.0] 
+
+    # --- ESCENARIO 1: Objeto nuevo ---
+    # T=105. obj_1 no está en historial.
+    assert handler._discard_alert(obj_1) is False
+    
+    # --- ESCENARIO 2: Objeto redundante (mismo hash) ---
+    # T=106. obj_2 tiene el mismo hash que obj_1. Debe descartarse.
+    assert handler._discard_alert(obj_2) is True
+    
+    # T=107. obj_3 no esta en el historial
+    assert handler._discard_alert(obj_3) is False
+
+    # --- ESCENARIO 3: Reinicio de historial
+    # T=120. Se supera el umbral (currentTime - last_time > umbral_tiempo)
+    assert handler._discard_alert(obj_1) is False
+    assert len(handler._EventHandler__alert_history) == 1 # Se agrega el objeto que se acaba de introducir
+
 def test_handler_event_detection(handler, controller, mocker):
     
     from components.detection.object import Object
