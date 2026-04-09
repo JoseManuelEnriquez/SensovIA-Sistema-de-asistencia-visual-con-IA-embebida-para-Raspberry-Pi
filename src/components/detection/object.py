@@ -31,6 +31,19 @@ class Object:
         self.__score = 0
 
     def __eq__(self, other):
+        """Determina si dos objetos de detección son equivalentes.
+
+        La igualdad se basa en la coincidencia de categoría, dirección y gravedad. 
+        Se utilizan los atributos privados con 'mangling' para asegurar que la 
+        comparación sea consistente incluso si los objetos han sido serializados.
+
+        Args:
+            other: Objeto con el que se realiza la comparación.
+
+        Returns:
+            bool: True si ambos objetos pertenecen a la misma categoría, tienen 
+                la misma dirección y nivel de gravedad. False en caso contrario.
+        """
         if not isinstance(other, Object):
             return False
         
@@ -47,9 +60,32 @@ class Object:
         return hash((self.__category, self.__direction, self.__severity))
 
     def __lt__(self, obj): # Necesario para poder luego ordenar en una lista por puntuacion
+        """Define el criterio de ordenación 'menor que' basado en la puntuación.
+
+        Este método es indispensable para permitir que las listas de objetos 
+        sean ordenadas mediante funciones como sort() o sorted(). La comparación 
+        se realiza utilizando el atributo 'score'.
+
+        Args:
+            other: El otro objeto de tipo Object con el que comparar.
+
+        Returns:
+            bool: True si el score de la instancia actual es estrictamente 
+                menor que el score del objeto comparado.
+
+        Note:
+            Requiere que el método 'set_score' haya sido llamado previamente 
+            en ambos objetos para que la comparación sea significativa.
+        """
         return self.score < obj.score
 
     def set_score(self, score):
+        """Asigna una puntuación de prioridad al objeto.
+
+        Args:
+            score: Valor numérico que representa la relevancia de la detección. 
+                Suele ser el resultado del cálculo realizado por el EventHandler.
+        """
         self.score = score
 
     @property
