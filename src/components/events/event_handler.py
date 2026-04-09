@@ -80,11 +80,11 @@ class EventHandler:
         if self.__state:
             self.__detector.state_sleep()
             self.__alert_controller.state_sleep()
-            self.__state = False
+            self.state_sleep()
         else:
             self.__detector.state_on()
             self.__alert_controller.state_on()
-            self.__state = True
+            self.state_on()
 
     def _event_volume(self, event_type: EventType):
         """Gestiona el cambio de volumen en el controlador de alertas.
