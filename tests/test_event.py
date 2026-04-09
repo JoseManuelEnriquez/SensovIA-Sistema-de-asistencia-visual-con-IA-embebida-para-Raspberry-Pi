@@ -193,3 +193,48 @@ def test_handler_event_volume(handler, controller):
     # 2.2: Probamos con parametro VOL_DOWN
     handler._event_volume(EventType.VOL_DOWN)
     controller.change_vol.assert_called_once_with(EventType.VOL_DOWN)
+
+def test_handler_event_detection(handler, controller, mocker):
+    
+    from components.detection.object import Object
+    # Definicion de los objetos
+    test_objects = [
+    Object(
+        category="persona",
+        confidence=0.98,
+        direction="center",
+        distance="distancia media",
+        severity="grave"
+    ),
+    Object(
+        category="vehículo",
+        confidence=0.85,
+        direction="left",
+        distance="lejos",
+        severity="medio"
+    ),
+    Object(
+        category="obstáculo",
+        confidence=0.45,
+        direction="right",
+        distance="cerca",
+        severity="leve"
+    )
+    ]
+
+    mock_discard = mocker.patch('components.events.event_handler.EventHandler._discard_alert')
+    mock_score = mocker.patch('components.events.event_handler.EventHandler._calculate_scoring')
+    
+    # Caso 1: State => Sleep
+    handler.state_sleep()
+    handler._event_detection(test_objects)
+    assert controller.notify_alerts.call_count == 0
+
+    # Case 2: State => ON
+    handler.state_on()
+    handler._event_detection(test_objects)
+    # NOTA: De la lista no se descarta ningun objeto
+    # Comprobamos que se llama tantas veces como se necesiten
+    assert mock_discard.call_count == len(test_objects)
+    assert mock_score.call_count == len(test_objects)
+    controller.notify_alerts.assert_called_once()
