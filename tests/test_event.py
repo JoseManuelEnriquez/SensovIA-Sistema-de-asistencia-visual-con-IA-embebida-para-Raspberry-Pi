@@ -1,6 +1,4 @@
 import pytest
-from src.components.events.events import Event
-from src.components.events.event_type import EventType
 from queue import Empty
 
 # =================================================================
@@ -22,7 +20,7 @@ def controller(mocker):
 # fixture para cuando no quiera crear en la funcion test un objeto EventHandler
 @pytest.fixture
 def handler(detector, controller):
-    from src.components.events.event_handler import EventHandler
+    from components.events.event_handler import EventHandler
     return EventHandler(detector, controller)
 
 # =================================================================
@@ -46,6 +44,9 @@ def test_handler_state_sleep(handler):
     assert handler._EventHandler__state == False 
 
 def test_handler_receive_event(handler):
+    from components.events.events import Event
+    from components.events.event_type import EventType
+
     event = Event(EventType.TOGGLE_STATE, None)
 
     handler.receive_event(event)
@@ -56,6 +57,9 @@ def test_handler_receive_event(handler):
     assert queue.get() == event
 
 def test_handler_manage_event(handler, mocker):
+    from components.events.events import Event
+    from components.events.event_type import EventType
+    
     # Primero comprobamos que cuando esta la cola vacia, como tiene un bloque try/except la expecion no deberia de saltar
     handler.manage_event()
 
