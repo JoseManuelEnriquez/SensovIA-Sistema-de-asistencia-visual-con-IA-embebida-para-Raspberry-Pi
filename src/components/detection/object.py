@@ -31,7 +31,12 @@ class Object:
         self.__score = 0
 
     def __eq__(self, other):
-        return self.category == other.category and self.direction == other.direction and self.severity == other.severity
+        if not isinstance(other, Object):
+            return False
+        
+        return (self._Object__category == other._Object__category and 
+                self._Object__direction == other._Object__direction and 
+                self._Object__severity == other._Object__severity)
 
     def __hash__(self):
         """

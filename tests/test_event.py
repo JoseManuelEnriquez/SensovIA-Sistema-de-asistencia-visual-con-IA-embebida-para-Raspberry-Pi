@@ -251,3 +251,25 @@ def test_handler_event_detection_without_discard(handler, controller, mocker):
     assert mock_discard.call_count == len(test_objects)
     assert mock_score.call_count == len(test_objects)
     controller.notify_alerts.assert_called_once()
+
+def test_handler_event_detection_with_discard(handler, controller, mocker):
+    '''Funcion que verifica que se descarta una alerta redundante y se descarta'''
+    from components.detection.object import Object
+    # Definicion de los objetos
+    obj_1 = Object("persona", 0.9, "center", 5.0, "grave")
+    obj_2 = Object("persona", 0.8, "center", 5.5, "grave")
+    obj_3 = Object("vehiculo", 0.7, "right", 10.0, "leve")
+
+    test_objects = [obj_1, obj_2, obj_3] # Debe de quedarse una lista con 2 objetos
+
+    mock_score = mocker.patch(
+        'components.events.event_handler.EventHandler._calculate_scoring',
+        return_value=100 # Necesario para que sort pueda ordenar
+    )
+
+    handler.state_on()
+    handler._event_detection(test_objects)
+    args, kwargs = controller.notify_alerts.call_args_list[0]
+    # Comprobar que se ha descartado un objeto y solo tenemos dos alertas
+    result_list = args[0]
+    assert len(result_list) == 2
