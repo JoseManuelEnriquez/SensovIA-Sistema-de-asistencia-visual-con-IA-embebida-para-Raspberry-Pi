@@ -113,7 +113,7 @@ class EventHandler:
         object_list: list = []
         for obj in objects: 
             if not(self._discard_alert(obj)):
-                obj.set_score(self.__calculate_scoring(obj))
+                obj.set_score(self._calculate_scoring(obj))
                 object_list.append(obj)
 
         object_list.sort()
