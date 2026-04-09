@@ -220,37 +220,25 @@ def test_handler_discard_alert(handler, mocker):
     assert handler._discard_alert(obj_1) is False
     assert len(handler._EventHandler__alert_history) == 1 # Se agrega el objeto que se acaba de introducir
 
-def test_handler_event_detection(handler, controller, mocker):
-    
+def test_handler_event_detection_without_discard(handler, controller, mocker):
+    '''Funcion que verifica un flujo correcto donde para facilitar no se descarta ningun objetos'''
     from components.detection.object import Object
     # Definicion de los objetos
-    test_objects = [
-    Object(
-        category="persona",
-        confidence=0.98,
-        direction="center",
-        distance="distancia media",
-        severity="grave"
-    ),
-    Object(
-        category="vehículo",
-        confidence=0.85,
-        direction="left",
-        distance="lejos",
-        severity="medio"
-    ),
-    Object(
-        category="obstáculo",
-        confidence=0.45,
-        direction="right",
-        distance="cerca",
-        severity="leve"
-    )
-    ]
+    obj_1 = Object("persona", 0.9, "center", 5.0, "grave")
+    obj_2 = Object("farola", 0.8, "left", 5.5, "grave")
+    obj_3 = Object("vehiculo", 0.7, "right", 10.0, "leve")
 
-    mock_discard = mocker.patch('components.events.event_handler.EventHandler._discard_alert')
-    mock_score = mocker.patch('components.events.event_handler.EventHandler._calculate_scoring')
-    
+    test_objects = [obj_1, obj_2, obj_3]
+
+    mock_discard = mocker.patch(
+        'components.events.event_handler.EventHandler._discard_alert', 
+        return_value=False # Necesario porque al mockear la funcion, lo que devuevle es un objeto mock que siempre es True
+    )
+    mock_score = mocker.patch(
+        'components.events.event_handler.EventHandler._calculate_scoring',
+        return_value=100 # Necesario para que sort pueda ordenar
+    )
+
     # Caso 1: State => Sleep
     handler.state_sleep()
     handler._event_detection(test_objects)
@@ -259,8 +247,7 @@ def test_handler_event_detection(handler, controller, mocker):
     # Case 2: State => ON
     handler.state_on()
     handler._event_detection(test_objects)
-    # NOTA: De la lista no se descarta ningun objeto
-    # Comprobamos que se llama tantas veces como se necesiten
+    # NOTA: De la lista actual no se descarta ningun objeto
     assert mock_discard.call_count == len(test_objects)
     assert mock_score.call_count == len(test_objects)
     controller.notify_alerts.assert_called_once()
