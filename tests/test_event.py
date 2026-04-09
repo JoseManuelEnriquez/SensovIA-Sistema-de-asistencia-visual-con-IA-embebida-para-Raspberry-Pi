@@ -172,3 +172,24 @@ def test_handler_event_toggle_state(handler, detector, controller):
     detector.state_on.assert_called_once()
     controller.state_on.assert_called_once()
     assert handler._EventHandler__state == True
+
+def test_handler_event_volume(handler, controller):
+    from components.events.event_type import EventType
+
+    # Caso 1: State = sleep => No se cambia volumen
+    handler.state_sleep()
+    handler._event_volume(EventType.VOL_UP)
+    assert controller.change_vol.call_count == 0
+
+    # Caso 2: State => ON => Se llama a change_vol con parametro correcto
+    handler.state_on()
+
+    # 2.1: Probamos con parametro VOL_UP
+    handler._event_volume(EventType.VOL_UP)
+    controller.change_vol.assert_called_once_with(EventType.VOL_UP)
+
+    controller.reset_mock() # Para que no cuente dos veces change_vol
+
+    # 2.2: Probamos con parametro VOL_DOWN
+    handler._event_volume(EventType.VOL_DOWN)
+    controller.change_vol.assert_called_once_with(EventType.VOL_DOWN)
