@@ -120,6 +120,25 @@ class EventHandler:
         self.__alert_controller.notify_alerts(object_list)
 
     def _calculate_scoring(self, obj: Object) -> int:
+        """Calcula la prioridad de una detección basada en atributos específicos.
+
+        Asigna una puntuación numérica (score) sumando pesos según la ubicación 
+        horizontal, la gravedad de la alerta y la proximidad del objeto detectado. 
+        Este valor se utiliza posteriormente para ordenar las alertas por relevancia.
+
+        Args:
+            obj: Una instancia de la clase Object que contiene los atributos 
+                'direction', 'severity' y 'distance'.
+
+        Returns:
+            int: Valor total del scoring. El rango posible es [0, 10], donde 10 
+                representa la máxima prioridad.
+
+        Notas de pesos:
+            - Ubicación: center (+3), side (+1).
+            - Gravedad: grave (+3), medio (+2), leve (+1).
+            - Distancia: cerca (+4), media (+2), lejos (+0).
+        """
         score = 0
 
         # Agregar peso Ubicacion
