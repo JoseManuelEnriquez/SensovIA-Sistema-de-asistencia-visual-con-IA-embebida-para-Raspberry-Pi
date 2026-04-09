@@ -58,7 +58,7 @@ def test_handler_receive_event(handler):
     assert queue.get() == event
 
 def test_handler_manage_event(handler, mocker):
-    # 3. Mock para simular las funciones
+    # 1. Mock para simular las funciones
     mock_toggle = mocker.patch('components.events.event_handler.EventHandler._event_toggle_state')
     mock_volume = mocker.patch('components.events.event_handler.EventHandler._event_volume')
     mock_detection = mocker.patch('components.events.event_handler.EventHandler._event_detection')
@@ -66,11 +66,11 @@ def test_handler_manage_event(handler, mocker):
     from components.events.events import Event
     from components.events.event_type import EventType
     
-    # 1. Comprobamos cuando la cola esta vacia. Tiene un bloque try/except para la excepcion Empty, 
+    # 2. Comprobamos cuando la cola esta vacia. Tiene un bloque try/except para la excepcion Empty, 
     # por lo que no deberia de saltar nada
     handler.manage_event()
 
-    # 2. Definimos los eventos que vamos a insertar y manejar 
+    # 3. Definimos los eventos que vamos a insertar y manejar 
     eventos = [
         Event(EventType.TOGGLE_STATE, None),
         Event(EventType.VOL_UP, None),
@@ -99,3 +99,22 @@ def test_handler_manage_event(handler, mocker):
     mock_volume.assert_any_call(EventType.VOL_DOWN)
 
     mock_detection.assert_called_once_with(None)
+
+def test_handler_event_toggle_state(handler, detector, controller):
+    '''Verificamos el comportamiento de la funcion que maneja un evento TOGGLE_STATE'''
+    
+    # 1. Comprobamos que Estado Actual ON => Estado Sleep
+    handler.state_on() # Esta funcion ya esta comprobada
+    
+    handler._event_toggle_state()
+    detector.state_sleep.assert_called_once()
+    controller.state_sleep.assert_called_once()
+    assert handler._EventHandler__state == False
+
+    # 2. Comprobamos que Estado Actual Sleep => Estado ON
+    handler.state_sleep()
+
+    handler._event_toggle_state()
+    detector.state_on.assert_called_once()
+    controller.state_on.assert_called_once()
+    assert handler._EventHandler__state == True
