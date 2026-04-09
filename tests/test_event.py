@@ -220,6 +220,17 @@ def test_handler_discard_alert(handler, mocker):
     assert handler._discard_alert(obj_1) is False
     assert len(handler._EventHandler__alert_history) == 1 # Se agrega el objeto que se acaba de introducir
 
+def test_handler_calculate_scoring(handler):
+    from components.detection.object import Object
+    tests_objects =[
+        (Object("persona", 0.9, "center", 'cerca', "grave"), 10),
+        (Object("persona", 0.8, "left", 'lejos', "grave"), 4),
+        (Object("vehiculo", 0.7, "right", 'distancia media', "leve"), 4)
+    ]
+
+    for obj, result in tests_objects:
+        assert handler._calculate_scoring(obj) == result
+
 def test_handler_event_detection_without_discard(handler, controller, mocker):
     '''Funcion que verifica un flujo correcto donde para facilitar no se descarta ningun objetos'''
     from components.detection.object import Object

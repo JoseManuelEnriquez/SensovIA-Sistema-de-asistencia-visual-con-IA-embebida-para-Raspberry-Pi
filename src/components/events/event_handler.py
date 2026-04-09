@@ -125,25 +125,33 @@ class EventHandler:
         # Agregar peso Ubicacion
         if obj.direction == 'center':
             score += 3
-        else:
+        elif obj.direction == 'left':
             score += 1
+        elif obj.direction == 'right':
+            score += 1
+        else:
+            score += 0
 
         # Agregar peso gravedad
         if obj.severity == 'grave':
             score += 3
         elif obj.severity == 'medio':
             score += 2
-        else:
+        elif obj.severity == 'leve':
             score += 1
+        else:
+            score += 0
 
         # Agregar peso distancia
         if obj.distance == "cerca":
             score += 4
         elif obj.distance == "distancia media":
             score += 2
+        elif obj.distance == "lejos":
+            score += 0
         else:
             score += 0
-            
+
         return score    
         
     def _discard_alert(self, obj: Object) -> bool:
