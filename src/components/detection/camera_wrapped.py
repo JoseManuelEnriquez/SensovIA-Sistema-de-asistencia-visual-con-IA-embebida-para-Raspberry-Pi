@@ -41,7 +41,7 @@ class Camera_wrapped(Camera):
         """Inicia el adaptador con una instancia de cámara específica.
 
         """
-        self.__camera = Camera_oak()
+        self._camera = Camera_oak()
     
     def get_frame(self):
         """Captura un frame de la cámara OAK y lo preprocesa.
@@ -50,7 +50,7 @@ class Camera_wrapped(Camera):
             El frame tras aplicar las transformaciones de preprocesamiento.
         """
         # Como la camara oak ya devuele un frame listo para el modelo no hace falta preprocess
-        return self.__camera.get_frame()
+        return self._camera.get_frame()
 
     def _preprocess(self):
         """Aplica las transformaciones específicas para el sensor OAK."""

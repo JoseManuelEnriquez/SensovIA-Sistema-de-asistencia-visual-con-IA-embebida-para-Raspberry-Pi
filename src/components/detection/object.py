@@ -23,12 +23,12 @@ class Object:
             distance: Valor numérico de la proximidad física.
             severity: Clasificación de la gravedad del evento detectado.
         """
-        self.__category = category
-        self.__confidence = confidence
-        self.__direction = direction
-        self.__distance = distance
-        self.__severity = severity
-        self.__score = 0
+        self._category = category
+        self._confidence = confidence
+        self._direction = direction
+        self._distance = distance
+        self._severity = severity
+        self._score = 0
 
     def __eq__(self, other):
         """Determina si dos objetos de detección son equivalentes.
@@ -47,9 +47,9 @@ class Object:
         if not isinstance(other, Object):
             return False
         
-        return (self._Object__category == other._Object__category and 
-                self._Object__direction == other._Object__direction and 
-                self._Object__severity == other._Object__severity)
+        return (self._category == other._category and 
+                self._direction == other._direction and 
+                self._severity == other._severity)
 
     def __hash__(self):
         """
@@ -57,7 +57,7 @@ class Object:
         'qué' es el objeto y 'dónde' está a grandes rasgos.
         Excluimos confidence y distance porque fluctúan mucho.
         """
-        return hash((self.__category, self.__direction, self.__severity))
+        return hash((self._category, self._direction, self._severity))
 
     def __lt__(self, obj): # Necesario para poder luego ordenar en una lista por puntuacion
         """Define el criterio de ordenación 'menor que' basado en la puntuación.
@@ -91,24 +91,24 @@ class Object:
     @property
     def category(self):
         """str: Devuelve la categoría del objeto."""
-        return self.__category
+        return self._category
     
     @property
     def confidence(self):
         """float: Devuelve el nivel de confianza de la detección."""    
-        return self.__confidence
+        return self._confidence
     
     @property
     def direction(self):
         """str: Devuelve la dirección donde se encuentra el objeto."""
-        return self.__direction
+        return self._direction
     
     @property
     def distance(self):
         """float: Devuelve la distancia estimada al objeto."""
-        return self.__distance
+        return self._distance
     
     @property
     def severity(self):
         """str: Devuelve el nivel de severidad asignado al objeto."""
-        return self.__severity
+        return self._severity
