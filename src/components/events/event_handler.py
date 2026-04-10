@@ -3,6 +3,7 @@ from .event_type import EventType
 from components.output import AlertController 
 from components.detection import Detector
 from components.detection import Object
+
 from multiprocessing import Queue
 from queue import Empty
 import time
@@ -26,15 +27,15 @@ class EventHandler:
             detector: Instancia del detector de objetos.
             alert_controller: Instancia del controlador de alertas.
         """
-        self.__event_queue: Queue = Queue()
-        self.__alert_controller: AlertController = alert_controller
-        self.__detector: Detector = detector
-        self.__state: bool = True # Cuando True = on, False = off
+        self._event_queue: Queue = Queue()
+        self._alert_controller: AlertController = alert_controller
+        self._detector: Detector = detector
+        self._state: bool = True # Cuando True = on, False = off
         
         # Para control de alertas redundantes
-        self.__alert_history: set = set()
-        self.__repetition_threshold: int = 10 # cambiar en un futuro
-        self.__last_time: int = 0
+        self._alert_history: set = set()
+        self._repetition_threshold: int = 10 # cambiar en un futuro
+        self._last_time: int = 0
 
     def receive_event(self, event: Event):
         """Añade un nuevo evento a la cola de procesamiento.
@@ -42,15 +43,15 @@ class EventHandler:
         Args:
             event: El objeto evento a ser procesado.
         """
-        self.__event_queue.put(event)
+        self._event_queue.put(event)
         
     def state_on(self):
         """Activa el procesamiento de eventos del manejador."""
-        self.__state = True
+        self._state = True
 
     def state_sleep(self):
         """Desactiva el procesamiento de eventos del manejador."""
-        self.__state = False
+        self._state = False
 
     def manage_event(self):
         """Extrae y procesa el siguiente evento de la cola.
@@ -58,7 +59,7 @@ class EventHandler:
         Si la cola está vacía, finaliza la ejecución de forma segura.
         """
         try:
-            event: Event = self.__event_queue.get_nowait() # Si la cola esta vacia, la funcion get_nowait genera una excepcion Empty
+            event: Event = self._event_queue.get_nowait() # Si la cola esta vacia, la funcion get_nowait genera una excepcion Empty
             if event.type.value == EventType.TOGGLE_STATE.value:
                 self._event_toggle_state()
             
@@ -76,13 +77,13 @@ class EventHandler:
 
     def _event_toggle_state(self):
         """Alterna el estado de actividad del detector, el controlador y el manejador."""
-        if self.__state:
-            self.__detector.state_sleep()
-            self.__alert_controller.state_sleep()
+        if self._state:
+            self._detector.state_sleep()
+            self._alert_controller.state_sleep()
             self.state_sleep()
         else:
-            self.__detector.state_on()
-            self.__alert_controller.state_on()
+            self._detector.state_on()
+            self._alert_controller.state_on()
             self.state_on()
 
     def _event_volume(self, event_type: EventType):
@@ -91,13 +92,13 @@ class EventHandler:
         Args:
             event_type: Tipo de evento de volumen (Subir/Bajar).
         """
-        if not(self.__state):
+        if not(self._state):
             return
         
         if event_type == EventType.VOL_UP:
-            self.__alert_controller.change_vol(event_type)
+            self._alert_controller.change_vol(event_type)
         else:
-            self.__alert_controller.change_vol(event_type)
+            self._alert_controller.change_vol(event_type)
 
     def _event_detection(self, objects: list):
         """Procesa una lista de objetos detectados y notifica las alertas válidas.
@@ -106,7 +107,7 @@ class EventHandler:
             objects: Lista de instancias de Object detectadas en un frame.
         """
 
-        if not(self.__state):
+        if not(self._state):
             return
 
         object_list: list = []
@@ -116,7 +117,7 @@ class EventHandler:
                 object_list.append(obj)
 
         object_list.sort()
-        self.__alert_controller.notify_alerts(object_list)
+        self._alert_controller.notify_alerts(object_list)
 
     def _calculate_scoring(self, obj: Object) -> int:
         score = 0
@@ -158,16 +159,16 @@ class EventHandler:
             bool: True si la alerta debe ser descartada, False si es nueva.
         """
         current_time = time.time()
-        if current_time - self.__last_time > self.__repetition_threshold:
-            self.__last_time = current_time
-            self.__alert_history.clear()
-            self.__alert_history.add(obj)
+        if current_time - self._last_time > self._repetition_threshold:
+            self._last_time = current_time
+            self._alert_history.clear()
+            self._alert_history.add(obj)
             return False
         else:
-            if obj in self.__alert_history:
+            if obj in self._alert_history:
                 return True
             else:
-                self.__alert_history.add(obj)
+                self._alert_history.add(obj)
                 return False
             
     
