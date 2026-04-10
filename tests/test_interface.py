@@ -58,9 +58,9 @@ def test_interface_init(mock_button_class, mock_handler):
 
     # Comprobamos que se mapean bien todas las funciones segun el boton
     callback_map = [
-        interface._InputInterface__callback_sleep,
-        interface._InputInterface__callback_vol_up,
-        interface._InputInterface__callback_vol_down,
+        interface._callback_sleep,
+        interface._callback_vol_up,
+        interface._callback_vol_down,
     ]
 
     for i, expected_func in enumerate(callback_map):
@@ -78,9 +78,9 @@ def test_interface_callbacks_logic(mock_handler, mock_button_class):
     
     # Diccionario para mapear el método privado con el resultado esperado
     tests = [
-        (interface._InputInterface__callback_sleep, EventType.TOGGLE_STATE),
-        (interface._InputInterface__callback_vol_up, EventType.VOL_UP),
-        (interface._InputInterface__callback_vol_down, EventType.VOL_DOWN),
+        (interface._callback_sleep, EventType.TOGGLE_STATE),
+        (interface._callback_vol_up, EventType.VOL_UP),
+        (interface._callback_vol_down, EventType.VOL_DOWN),
     ]
 
     for callback, expected_type in tests:
