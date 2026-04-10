@@ -59,21 +59,21 @@ def test_handler_init(handler, detector, controller):
     Comprueba que los atributos privados se asignen según los
     valores por defecto y las dependencias inyectadas.
     """
-    assert handler._EventHandler__detector == detector
-    assert handler._EventHandler__alert_controller == controller
-    assert handler._EventHandler__state == True
-    assert handler._EventHandler__repetition_threshold == 10
-    assert handler._EventHandler__last_time == 0
+    assert handler._detector == detector
+    assert handler._alert_controller == controller
+    assert handler._state == True
+    assert handler._repetition_threshold == 10
+    assert handler._last_time == 0
 
 def test_handler_state_on(handler):
     """Verifica que el método state_on cambie el estado interno a True."""
     handler.state_on()
-    assert handler._EventHandler__state == True
+    assert handler._state == True
 
 def test_handler_state_sleep(handler):
     """Verifica que el método state_sleep cambie el estado interno a False."""
     handler.state_sleep()
-    assert handler._EventHandler__state == False 
+    assert handler._state == False 
 
 def test_handler_receive_event(handler):
     """Verifica la inserción correcta de eventos en la cola interna.
@@ -88,7 +88,7 @@ def test_handler_receive_event(handler):
 
     handler.receive_event(event)
 
-    queue = handler._EventHandler__event_queue
+    queue = handler._event_queue
 
     assert queue.qsize() == 1
     assert queue.get() == event
@@ -163,7 +163,7 @@ def test_handler_event_toggle_state(handler, detector, controller):
     handler._event_toggle_state()
     detector.state_sleep.assert_called_once()
     controller.state_sleep.assert_called_once()
-    assert handler._EventHandler__state == False
+    assert handler._state == False
 
     # 2. Caso: Estado Actual SLEEP => Cambia a ON
     handler.state_sleep()
@@ -171,7 +171,7 @@ def test_handler_event_toggle_state(handler, detector, controller):
     handler._event_toggle_state()
     detector.state_on.assert_called_once()
     controller.state_on.assert_called_once()
-    assert handler._EventHandler__state == True
+    assert handler._state == True
 
 def test_handler_event_volume(handler, controller):
     """Verifica que el cambio de volumen solo ocurra cuando el sistema está activo.
@@ -233,7 +233,7 @@ def test_handler_discard_alert(handler, mocker):
     # --- ESCENARIO 3: Reinicio de historial
     # T=120. Se supera el umbral (currentTime - last_time > umbral_tiempo)
     assert handler._discard_alert(obj_1) is False
-    assert len(handler._EventHandler__alert_history) == 1 # Se agrega el objeto que se acaba de introducir
+    assert len(handler._alert_history) == 1 # Se agrega el objeto que se acaba de introducir
 
 def test_handler_calculate_scoring(handler):
     """Comprueba que el cálculo de prioridad (scoring) sea correcto según el objeto.
