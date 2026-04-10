@@ -30,7 +30,7 @@ class AlertController:
         """Activa el controlador de alertas para permitir notificaciones."""
         self.__state = True
 
-    def state_off(self):
+    def state_sleep(self):
         """Desactiva el controlador y silencia las salidas de alerta."""
         self.__state = False
 

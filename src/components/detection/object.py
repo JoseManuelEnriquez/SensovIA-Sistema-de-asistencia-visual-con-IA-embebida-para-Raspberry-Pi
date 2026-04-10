@@ -23,11 +23,33 @@ class Object:
             distance: Valor numérico de la proximidad física.
             severity: Clasificación de la gravedad del evento detectado.
         """
-        self.__category = category
-        self.__confidence = confidence
-        self.__direction = direction
-        self.__distance = distance
-        self.__severity = severity
+        self._category = category
+        self._confidence = confidence
+        self._direction = direction
+        self._distance = distance
+        self._severity = severity
+        self._score = 0
+
+    def __eq__(self, other):
+        """Determina si dos objetos de detección son equivalentes.
+
+        La igualdad se basa en la coincidencia de categoría, dirección y gravedad. 
+        Se utilizan los atributos privados con 'mangling' para asegurar que la 
+        comparación sea consistente incluso si los objetos han sido serializados.
+
+        Args:
+            other: Objeto con el que se realiza la comparación.
+
+        Returns:
+            bool: True si ambos objetos pertenecen a la misma categoría, tienen 
+                la misma dirección y nivel de gravedad. False en caso contrario.
+        """
+        if not isinstance(other, Object):
+            return False
+        
+        return (self._category == other._category and 
+                self._direction == other._direction and 
+                self._severity == other._severity)
 
     def __hash__(self):
         """
@@ -35,29 +57,58 @@ class Object:
         'qué' es el objeto y 'dónde' está a grandes rasgos.
         Excluimos confidence y distance porque fluctúan mucho.
         """
-        return hash((self.__category, self.__direction, self.__severity))
+        return hash((self._category, self._direction, self._severity))
+
+    def __lt__(self, obj): # Necesario para poder luego ordenar en una lista por puntuacion
+        """Define el criterio de ordenación 'menor que' basado en la puntuación.
+
+        Este método es indispensable para permitir que las listas de objetos 
+        sean ordenadas mediante funciones como sort() o sorted(). La comparación 
+        se realiza utilizando el atributo 'score'.
+
+        Args:
+            other: El otro objeto de tipo Object con el que comparar.
+
+        Returns:
+            bool: True si el score de la instancia actual es estrictamente 
+                menor que el score del objeto comparado.
+
+        Note:
+            Requiere que el método 'set_score' haya sido llamado previamente 
+            en ambos objetos para que la comparación sea significativa.
+        """
+        return self.score < obj.score
+
+    def set_score(self, score):
+        """Asigna una puntuación de prioridad al objeto.
+
+        Args:
+            score: Valor numérico que representa la relevancia de la detección. 
+                Suele ser el resultado del cálculo realizado por el EventHandler.
+        """
+        self.score = score
 
     @property
     def category(self):
         """str: Devuelve la categoría del objeto."""
-        return self.__category
+        return self._category
     
     @property
     def confidence(self):
         """float: Devuelve el nivel de confianza de la detección."""    
-        return self.__confidence
+        return self._confidence
     
     @property
     def direction(self):
         """str: Devuelve la dirección donde se encuentra el objeto."""
-        return self.__direction
+        return self._direction
     
     @property
     def distance(self):
         """float: Devuelve la distancia estimada al objeto."""
-        return self.__distance
+        return self._distance
     
     @property
     def severity(self):
         """str: Devuelve el nivel de severidad asignado al objeto."""
-        return self.__severity
+        return self._severity

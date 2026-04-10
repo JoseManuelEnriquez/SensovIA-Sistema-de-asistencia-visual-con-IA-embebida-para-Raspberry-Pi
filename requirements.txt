@@ -12,5 +12,6 @@ Pygments==2.19.2
 pytest==9.0.2
 pytest-mock==3.15.1
 pyttsx3==2.99
+PyYAML==6.0.3
 RPi.GPIO==0.7.1
 sympy==1.14.0

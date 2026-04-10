@@ -20,13 +20,13 @@ class Button:
             pin_gpio: Número del pin en esquema BCM.
             seconds_required: Segundos que debe estar presionado para activar el callback.
         """
-        self.__pin_gpio = pin_gpio
-        self.__time_pulsed = time
-        self.__callback = None
+        self._pin_gpio = pin_gpio
+        self._time_pulsed = time
+        self._callback = None
         GPIO.setmode(GPIO.BCM)  
-        GPIO.setup(self.__pin_gpio, GPIO.IN, pull_up_down=GPIO.PUD_UP)
+        GPIO.setup(self._pin_gpio, GPIO.IN, pull_up_down=GPIO.PUD_UP)
 
-    def __button_callback(self, pin_gpio: int):
+    def _button_callback(self, pin_gpio: int):
         """Gestiona el evento de interrupción de GPIO internamente.
 
         Args:
@@ -34,7 +34,7 @@ class Button:
             El parametro pin_gpio es necesario por add_event_detect()
         """
         if self.check_pulsed():
-            self.__callback()   
+            self._callback()   
 
     def configure_interrupt(self, edge, callback):
         """Registra la función a ejecutar y activa la detección de eventos.
@@ -43,8 +43,8 @@ class Button:
             callback (callable): Función sin argumentos que se ejecutará tras 
                 una pulsación válida.
         """
-        GPIO.add_event_detect(self.__pin_gpio, edge, callback=self.__button_callback, bouncetime=200)
-        self.__callback = callback
+        GPIO.add_event_detect(self._pin_gpio, edge, callback=self._button_callback, bouncetime=200)
+        self._callback = callback
 
     def check_pulsed(self):  
         """Mide la duración de la pulsación actual.
@@ -55,16 +55,16 @@ class Button:
         Returns:
             bool: True si la pulsación duró más que seconds_required, False en caso contrario.
         """
-        if self.__time_pulsed == 0:
+        if self._time_pulsed == 0:
             return True
         
         init: int = time.time()
         fin: int = time.time()
 
-        while(GPIO.input(self.__pin_gpio) == GPIO.LOW  and fin - init < (self.__time_pulsed+1)):
+        while(GPIO.input(self._pin_gpio) == GPIO.LOW  and fin - init < (self._time_pulsed+1)):
             fin: int = time.time()
 
-        if(fin - init >= self.__time_pulsed):
+        if(fin - init >= self._time_pulsed):
             return True
         
         return False

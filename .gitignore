@@ -2,3 +2,4 @@
 src/components/detection/model/yolo26n.pt
 __pycache__
 logs/
+.pytest_cache/

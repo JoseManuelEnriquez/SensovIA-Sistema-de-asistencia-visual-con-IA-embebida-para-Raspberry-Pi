@@ -1,0 +1,241 @@
+objetos_mapeados:
+  0:
+    nombre: person
+    riesgo: grave
+  1:
+    nombre: bicycle
+    riesgo: grave
+  2:
+    nombre: car
+    riesgo: medio
+  3:
+    nombre: motorcycle
+    riesgo: medio
+  4:
+    nombre: airplane
+    riesgo: leve
+  5:
+    nombre: bus
+    riesgo: medio
+  6:
+    nombre: train
+    riesgo: medio
+  7:
+    nombre: truck
+    riesgo: medio
+  8:
+    nombre: boat
+    riesgo: medio
+  9:
+    nombre: traffic light
+    riesgo: grave
+  10:
+    nombre: fire hydrant
+    riesgo: grave
+  11:
+    nombre: stop sign
+    riesgo: grave
+  12:
+    nombre: parking meter
+    riesgo: leve
+  13:
+    nombre: bench
+    riesgo: grave
+  14:
+    nombre: bird
+    riesgo: leve
+  15:
+    nombre: cat
+    riesgo: medio
+  16:
+    nombre: dog
+    riesgo: medio
+  17:
+    nombre: horse
+    riesgo: leve
+  18:
+    nombre: sheep
+    riesgo: leve
+  19:
+    nombre: cow
+    riesgo: leve
+  20:
+    nombre: elephant
+    riesgo: leve
+  21:
+    nombre: bear
+    riesgo: leve
+  22:
+    nombre: zebra
+    riesgo: leve
+  23:
+    nombre: giraffe
+    riesgo: leve
+  24:
+    nombre: backpack
+    riesgo: medio
+  25:
+    nombre: umbrella
+    riesgo: leve
+  26:
+    nombre: handbag
+    riesgo: medio
+  27:
+    nombre: tie
+    riesgo: leve
+  28:
+    nombre: suitcase
+    riesgo: medio
+  29:
+    nombre: frisbee
+    riesgo: leve
+  30:
+    nombre: skis
+    riesgo: leve
+  31:
+    nombre: snowboard
+    riesgo: leve
+  32:
+    nombre: sports ball
+    riesgo: medio
+  33:
+    nombre: kite
+    riesgo: leve
+  34:
+    nombre: baseball bat
+    riesgo: leve
+  35:
+    nombre: baseball glove
+    riesgo: leve
+  36:
+    nombre: skateboard
+    riesgo: medio
+  37:
+    nombre: surfboard
+    riesgo: leve
+  38:
+    nombre: tennis racket
+    riesgo: leve
+  39:
+    nombre: bottle
+    riesgo: medio
+  40:
+    nombre: wine glass
+    riesgo: leve
+  41:
+    nombre: cup
+    riesgo: leve
+  42:
+    nombre: fork
+    riesgo: leve
+  43:
+    nombre: knife
+    riesgo: leve
+  44:
+    nombre: spoon
+    riesgo: leve
+  45:
+    nombre: bowl
+    riesgo: leve
+  46:
+    nombre: banana
+    riesgo: leve
+  47:
+    nombre: apple
+    riesgo: leve
+  48:
+    nombre: sandwich
+    riesgo: leve
+  49:
+    nombre: orange
+    riesgo: leve
+  50:
+    nombre: broccoli
+    riesgo: leve
+  51:
+    nombre: carrot
+    riesgo: medio
+  52:
+    nombre: hot dog
+    riesgo: medio
+  53:
+    nombre: pizza
+    riesgo: leve
+  54:
+    nombre: donut
+    riesgo: leve
+  55:
+    nombre: cake
+    riesgo: leve
+  56:
+    nombre: chair
+    riesgo: grave
+  57:
+    nombre: couch
+    riesgo: medio
+  58:
+    nombre: potted plant
+    riesgo: medio
+  59:
+    nombre: bed
+    riesgo: leve
+  60:
+    nombre: dining table
+    riesgo: grave
+  61:
+    nombre: toilet
+    riesgo: leve
+  62:
+    nombre: tv
+    riesgo: leve
+  63:
+    nombre: laptop
+    riesgo: leve
+  64:
+    nombre: mouse
+    riesgo: leve
+  65:
+    nombre: remote
+    riesgo: leve
+  66:
+    nombre: keyboard
+    riesgo: leve
+  67:
+    nombre: cell phone
+    riesgo: leve
+  68:
+    nombre: microwave
+    riesgo: leve
+  69:
+    nombre: oven
+    riesgo: leve
+  70:
+    nombre: toaster
+    riesgo: leve
+  71:
+    nombre: sink
+    riesgo: leve
+  72:
+    nombre: refrigerator
+    riesgo: leve
+  73:
+    nombre: book
+    riesgo: leve
+  74:
+    nombre: clock
+    riesgo: leve
+  75:
+    nombre: vase
+    riesgo: leve
+  76:
+    nombre: scissors
+    riesgo: leve
+  77:
+    nombre: teddy bear
+    riesgo: leve
+  78:
+    nombre: hair drier
+    riesgo: leve
+  79:
+    nombre: toothbrush
+    riesgo: leve
