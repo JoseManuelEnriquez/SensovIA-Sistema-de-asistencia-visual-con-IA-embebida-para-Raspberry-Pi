@@ -1,37 +1,44 @@
-import cv2
 import depthai as dai
-import numpy as np
+
+'''
+DepthAI no es unicamente una libreria. Sino una forma de poder montar un circuito
+hardware dentro de la camara OAK. Por ello intervienen muchos elementos:
+1. Pipeline: Una coleccion de nodos y enlaces entre ellos. Es como definir un ambito
+2. Nodos: Cada nodo representa una funcionalidad dentro del pipeline. Estos se conectan
+con otros nodos para conseguir el comportamiento que uno busca
+3. Clase Device: Que representa el elemento hardware 
+
+En el sistema nos interesa exclusivamente el nodo Camera. Este nodo produce mensajes
+ImgFrame que pueden ser usadas para procesamiento de imagenes e inferencia.
+
+Cuando se crea la camara, luego se pide una forma de salida con request y de esta forma 
+podemos obtener las imagenes de la camara
+'''
 
 class Camera_oak:
     def __init__(self):
-        # 1. Definir el Pipeline
-        self._pipeline = dai.Pipeline()
+        try:
+            # 1. Definir el Pipeline
+            self._pipeline = dai.Pipeline()
+            
+            # 2. Creamos el nodo Camera y obtenemos la cola de video
+            self._cam = self._pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_A)
+            self._videoQueue = self._cam.requestFullResolutionOutput(type=dai.ImgFrame.Type.BGR888p, fps=1).createOutputQueue(maxSize=1, blocking=False)
         
-        # 2. Configurar la cámara (CAM_A suele ser la central/color)
-        self._cam = self._pipeline.create(dai.node.ColorCamera)
-        self._cam.setBoardSocket(dai.CameraBoardSocket.CAM_A)
-        self._cam.setResolution(dai.ColorCameraProperties.SensorResolution.THE_1080_P)
-        
-        # 3. Crear salidas (XLinkOut)
-        # Salida para video procesado (8-bit BGR/NV12)
-        xoutVideo = self._pipeline.create(dai.node.XLinkOut)
-        xoutVideo.setStreamName("video")
-        self._cam.video.link(xoutVideo.input)
-        
-        # 4. Iniciar el dispositivo y las colas
-        # Guardamos la referencia al device para que no se cierre
-        self._device = dai.Device(self._pipeline)
-        
-        # Definimos las colas de salida
-        self._videoQueue = self._device.getOutputQueue(name="video", maxSize=4, blocking=False)
+            # 3. Cargamos el pipeline en el dispositivo
+            self._pipeline.start()
+        except Exception as e:
+            raise RuntimeError(f"No se pudo inicializar la cámara OAK: {e}") from e
 
     def get_frame(self):
         """
         Obtiene el último frame disponible. 
         Si no hay frame nuevo, devuelve None para no bloquear el sistema.
         """
-        videoIn = self._videoQueue.tryGet()
+        if not(self._pipeline.isRunning()):
+            return None
         
+        videoIn = self._videoQueue.tryGet()
         if videoIn is not None:
             # Retorna el frame listo para OpenCV y ONNX (BGR, 8-bit)
             return videoIn.getCvFrame()
@@ -39,9 +46,9 @@ class Camera_oak:
         return None
 
     def __del__(self):
-        # Aseguramos que la cámara se libere al destruir el objeto
-        if hasattr(self, 'device'):
-            self._device.close()
+        if self._pipeline.isRunning():
+            self._pipeline.stop()
+
 
     
 

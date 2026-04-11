@@ -25,12 +25,12 @@ class Detector:
         """Inicia el detector y la camara.
 
         """
-        self._state = True
+        self._state: bool = True
         self._callback = None
         self._camera: Camera = Camera_wrapped() 
         self._session = ort.InferenceSession("./model/yolo26n.onnx") # Cambiar por YOLO26
-        self.CONF_THRESHOLD = 0.5
-        self.INPUT_SIZE = (640, 640)
+        self.CONF_THRESHOLD = 0.5 # Esto habra que cambiarlo
+        
         # Leemos el archivo yaml que contiene los objetos con su class_id y el riesgo
         try:
             with open('severity.yaml','r') as f:
@@ -51,14 +51,7 @@ class Detector:
         posterior generación de eventos si se cumplen los criterios.
         """
         if(self._state):
-            frame = self._camera.get_frame()
-
-            # --- Preprocesamiento ---
-            img_resized = cv2.resize(frame, self.INPUT_SIZE)
-            img_rgb = cv2.cvtColor(img_resized, cv2.COLOR_BGR2RGB)
-            img_normalized = img_rgb.astype(np.float32) / 255.0
-            img_transposed = np.transpose(img_normalized, (2, 0, 1))  # HWC -> CHW
-            input_data = np.expand_dims(img_transposed, axis=0)        # CHW -> NCHW
+            input_data = self._camera.get_frame() # get_frame ya aplica preprocesamiento
 
             # --- Inferencia ---
             input_name = self._session.get_inputs()[0].name
@@ -73,11 +66,11 @@ class Detector:
 
     def state_on(self):
         """Activa el sistema de detección."""
-        self.__state = True
+        self._state = True
 
     def state_sleep(self):
         """Pone el sistema de detección en modo de bajo consumo o pausa."""
-        self.__state = False
+        self._state = False
 
     def _apply_filter(self, detections: list):
         """Filtra la lista de objetos detectados según criterios de relevancia.
