@@ -22,17 +22,17 @@ class AlertController:
             speaker: Instancia para el manejo del altavoz.
             vibration: Instancia para el manejo del motor de vibración.
         """
-        self.__speaker: Speaker = speaker
-        self.__vibration: Vibration = vibration
-        self.__state: bool = True
+        self._speaker: Speaker = speaker
+        self._vibration: Vibration = vibration
+        self._state: bool = True
         
     def state_on(self):
         """Activa el controlador de alertas para permitir notificaciones."""
-        self.__state = True
+        self._state = True
 
     def state_sleep(self):
         """Desactiva el controlador y silencia las salidas de alerta."""
-        self.__state = False
+        self._state = False
 
     def change_vol(self, event_type: EventType):
         """Ajusta el volumen del altavoz según el tipo de evento recibido.
@@ -40,13 +40,13 @@ class AlertController:
         Args:
             event_type: Tipo de evento que indica si se debe subir o bajar el volumen.
         """
-        if not(self.__state):
+        if not(self._state):
             return
         
         if event_type == EventType.VOL_UP:
-            self.__speaker.configure_vol(self.__speaker.VolumeAction.UP)
+            self._speaker.configure_vol(self._speaker.VolumeAction.UP)
         else:
-            self.__speaker.configure_vol(self.__speaker.VolumeAction.DOWN)
+            self._speaker.configure_vol(self._speaker.VolumeAction.DOWN)
 
     def notify_alerts(self, objects: list):
         """Procesa y ejecuta las notificaciones para una lista de objetos detectados.
