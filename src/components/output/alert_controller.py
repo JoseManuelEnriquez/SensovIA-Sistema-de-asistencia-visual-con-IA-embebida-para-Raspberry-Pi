@@ -55,5 +55,21 @@ class AlertController:
             objects: Lista de objetos detectados, ordenados de mayor a menor prioridad.
         """
         for obj in objects:
-            pass # En el bucle se incluye la decision que se debe tomar       
+            '''
+                Dependiendo del estado del objeto, se toma la decision de usar un medio u otro para
+                transmitir la informacion.
+                
+                Si el objeto esta cerca y esta en la trayectoria del usuario -> vibracion
+                Si el objeto esta en algun lateral (izquierda o derecha) -> sonora
+                Si el objeto esta en frente y a cierta distancia -> sonora 
+            '''       
+
+            if obj.distance == "cerca" and obj.direction == "center": # Cuando es posible colision inminente
+                self._vibration.play_vibration(0, 0, 0) # Habra que cambiarlo en el futuro
+                
+            message: str = f"{obj.category} {obj.direction} {obj.distance}"
+            self._speaker.replay_message(message)
+            
+                
+
 
