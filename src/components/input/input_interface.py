@@ -25,9 +25,9 @@ class InputInterface:
         """
 
         # Configuración de pines y tiempos de rebote/pulsación larga
-        self._button_sleep: Button = Button(pin_gpio=3, time=2)
-        self._button_vol_up: Button = Button(pin_gpio=4, time=0)
-        self._button_vol_down: Button = Button(pin_gpio=5, time=0)
+        self._button_sleep: Button = Button(pin_gpio=17, time=2)
+        self._button_vol_up: Button = Button(pin_gpio=27, time=0)
+        self._button_vol_down: Button = Button(pin_gpio=22, time=0)
         self._handler: EventHandler = handler
 
         # Configuración de interrupciones de hardware
