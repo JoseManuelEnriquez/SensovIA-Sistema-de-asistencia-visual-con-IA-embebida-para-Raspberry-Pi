@@ -23,17 +23,26 @@ class InputInterface:
             gestor: Instancia del controlador o gestor que procesará las acciones
                 derivadas de las pulsaciones.
         """
-
-        # Configuración de pines y tiempos de rebote/pulsación larga
-        self._button_sleep: Button = Button(pin_gpio=17, time=2)
-        self._button_vol_up: Button = Button(pin_gpio=27, time=0)
-        self._button_vol_down: Button = Button(pin_gpio=22, time=0)
         self._handler: EventHandler = handler
 
-        # Configuración de interrupciones de hardware
-        self._button_sleep.configure_interrupt(GPIO.FALLING, self._callback_sleep)
-        self._button_vol_up.configure_interrupt(GPIO.FALLING, self._callback_vol_up)
-        self._button_vol_down.configure_interrupt(GPIO.FALLING, self._callback_vol_down)
+        try:
+            # Configuración de pines y tiempos de rebote/pulsación larga
+            self._button_sleep: Button = Button(pin_gpio=17, time=2)
+            self._button_vol_up: Button = Button(pin_gpio=27, time=0)
+            self._button_vol_down: Button = Button(pin_gpio=22, time=0)
+            
+            # Configuración de interrupciones de hardware
+            self._button_sleep.configure_interrupt(GPIO.FALLING, self._callback_sleep)
+            self._button_vol_up.configure_interrupt(GPIO.FALLING, self._callback_vol_up)
+            self._button_vol_down.configure_interrupt(GPIO.FALLING, self._callback_vol_down)
+        except ValueError as e:
+            raise RuntimeError(f"Error validacion en los botones: {e}.") from e
+        
+        except RuntimeError as e:
+            raise RuntimeError(f"Fallo critico al configurar hardware GPIO: {e}.") from e
+        
+        except Exception as e:
+            raise RuntimeError(f"Error inesperado al inicializar InputInterface: {e}.") from e
 
     def _callback_sleep(self):
         """Manejador de evento para el botón de suspensión.
@@ -58,4 +67,8 @@ class InputInterface:
         """
         # Dejamos el parametro dato como None (por defecto), porque no se requiere enviar datos.
         self._handler.receive_event(Event(EventType.VOL_DOWN))
+
+    def cleanup(self):
+        """Libera los recursos de los botones."""
+        GPIO.cleanup()
 
