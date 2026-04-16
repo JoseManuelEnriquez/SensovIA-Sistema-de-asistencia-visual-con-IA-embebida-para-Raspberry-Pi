@@ -28,8 +28,15 @@ class EventHandler:
             alert_controller: Instancia del controlador de alertas.
         """
         self._event_queue: Queue = Queue()
+        
+        if alert_controller is None:
+            raise ValueError(f"Controlador de alertas no inicializado")
         self._alert_controller: AlertController = alert_controller
+
+        if detector is None:
+            raise ValueError(f"Detector no inicializado")
         self._detector: Detector = detector
+
         self._state: bool = True # Cuando True = on, False = off
         
         # Para control de alertas redundantes
@@ -43,6 +50,8 @@ class EventHandler:
         Args:
             event: El objeto evento a ser procesado.
         """
+        if event is None:
+            raise ValueError("Parametro evento no inicializado")
         self._event_queue.put(event)
         
     def state_on(self):
@@ -74,7 +83,9 @@ class EventHandler:
 
         except Empty:
             return
-
+        except (ValueError, TypeError, RuntimeError) as e:
+            raise RuntimeError(f"Fallo en la cadena de procesamiento de eventos: {e}") from e
+        
     def _event_toggle_state(self):
         """Alterna el estado de actividad del detector, el controlador y el manejador."""
         if self._state:
@@ -95,6 +106,9 @@ class EventHandler:
         if not(self._state):
             return
         
+        if not(isinstance(event_type, EventType)):
+            raise TypeError("Error de tipo en el parametro event_type.")
+
         if event_type == EventType.VOL_UP:
             self._alert_controller.change_vol(event_type)
         else:
@@ -110,14 +124,17 @@ class EventHandler:
         if not(self._state):
             return
 
-        object_list: list = []
-        for obj in objects: 
-            if not(self._discard_alert(obj)):
-                obj.set_score(self._calculate_scoring(obj))
-                object_list.append(obj)
+        try:
+            object_list: list = []
+            for obj in objects: 
+                if not(self._discard_alert(obj)):
+                    obj.set_score(self._calculate_scoring(obj))
+                    object_list.append(obj)
 
-        object_list.sort()
-        self._alert_controller.notify_alerts(object_list)
+            object_list.sort()
+            self._alert_controller.notify_alerts(object_list)
+        except ValueError as e:
+            raise RuntimeError(f"Error en el manejo de evento deteccion: {e}.") from e
 
     def _calculate_scoring(self, obj: Object) -> int:
         """Calcula la prioridad de una detección basada en atributos específicos.
@@ -139,6 +156,10 @@ class EventHandler:
             - Gravedad: grave (+3), medio (+2), leve (+1).
             - Distancia: cerca (+4), media (+2), lejos (+0).
         """
+
+        if obj is None:
+            raise ValueError("Parametro objeto no inicializado.")
+        
         score = 0
 
         # Agregar peso Ubicacion
@@ -185,6 +206,9 @@ class EventHandler:
         Returns:
             bool: True si la alerta debe ser descartada, False si es nueva.
         """
+        if obj is None:
+            raise ValueError("Parametro objeto no inicializado.")
+        
         current_time = time.time()
         if current_time - self._last_time > self._repetition_threshold:
             self._last_time = current_time
