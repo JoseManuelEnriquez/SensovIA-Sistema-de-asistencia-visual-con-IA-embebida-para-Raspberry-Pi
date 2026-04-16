@@ -25,6 +25,13 @@ def test_button_init(button, mock_gpio_module):
         pull_up_down=mock_gpio_module.PUD_UP # se pone el nombre porque en el codigo se pasa igual
     )
 
+    from components.input.button import Button
+    with pytest.raises(ValueError, match="Valor de pin_gpio erróneo"):
+        Button(0,0) # pin_gpio erroneo
+    
+    with pytest.raises(ValueError, match="Valor del tiempo no puede ser negativo."):
+        Button(2, -1)
+
 def test_button_configure_interrupt(mock_gpio_module):
     from components.input.button import Button
    
@@ -39,6 +46,12 @@ def test_button_configure_interrupt(mock_gpio_module):
         callback=ANY,
         bouncetime=200
     )
+
+    with pytest.raises(ValueError, match="El parametro callback debe de estar inicializado."):
+        local_button.configure_interrupt(mock_gpio_module.FALLING, None)
+
+    with pytest.raises(ValueError, match="El parametro edge no es correcto."):
+        local_button.configure_interrupt(None, lambda: print("test"))
 
 def test_button_check_pulsed_success(button, mock_gpio_module, mocker):
     # Simulamos que el boton esta presionado
