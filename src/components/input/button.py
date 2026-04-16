@@ -10,7 +10,7 @@ class Button:
 
     Attributes:
         pin_gpio (int): El número del pin BCM al que está conectado el botón.
-        seconds_required (int): Tiempo mínimo en segundos para validar la pulsación.
+        time (int): Tiempo mínimo en segundos para validar la pulsación.
     """
 
     def __init__(self, pin_gpio: int, time: int):
@@ -20,11 +20,23 @@ class Button:
             pin_gpio: Número del pin en esquema BCM.
             seconds_required: Segundos que debe estar presionado para activar el callback.
         """
+        if not (2 <= pin_gpio <= 27):
+            raise ValueError(f"Valor de pin_gpio erróneo ({pin_gpio}). Rango permitido: 2 - 27")
         self._pin_gpio = pin_gpio
+
+        if time < 0 :
+            raise ValueError(f"Valor del tiempo no puede ser negativo.")
         self._time_pulsed = time
+
         self._callback = None
-        GPIO.setmode(GPIO.BCM)  
-        GPIO.setup(self._pin_gpio, GPIO.IN, pull_up_down=GPIO.PUD_UP)
+        try:
+            GPIO.setmode(GPIO.BCM)  
+            GPIO.setup(self._pin_gpio, GPIO.IN, pull_up_down=GPIO.PUD_UP)
+        except ValueError as e:
+            if "mode" in str(e).lower():
+                raise RuntimeError("Error en el modo de numeración.") from e
+            else:
+                raise RuntimeError(f"Error en el pin específico {self._pin_gpio}.") from e
 
     def _button_callback(self, pin_gpio: int):
         """Gestiona el evento de interrupción de GPIO internamente.
@@ -43,9 +55,15 @@ class Button:
             callback (callable): Función sin argumentos que se ejecutará tras 
                 una pulsación válida.
         """
-        GPIO.add_event_detect(self._pin_gpio, edge, callback=self._button_callback, bouncetime=200)
+        if callback == None:
+            raise ValueError("El parametro callback debe de estar inicializado.")
         self._callback = callback
 
+        if not(edge == GPIO.FALLING or edge == GPIO.RISING or edge == GPIO.BOTH):
+            raise ValueError("El parametro edge no es correcto.")
+        
+        GPIO.add_event_detect(self._pin_gpio, edge, callback=self._button_callback, bouncetime=200)
+        
     def check_pulsed(self):  
         """Mide la duración de la pulsación actual.
 
