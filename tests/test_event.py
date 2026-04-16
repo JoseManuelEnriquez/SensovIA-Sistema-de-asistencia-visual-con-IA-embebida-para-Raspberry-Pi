@@ -65,6 +65,13 @@ def test_handler_init(handler, detector, controller):
     assert handler._repetition_threshold == 10
     assert handler._last_time == 0
 
+    from components.events.event_handler import EventHandler
+    with pytest.raises(ValueError, match="Detector no inicializado"):
+        EventHandler(None, controller)
+
+    with pytest.raises(ValueError, match="Controlador de alertas no inicializado"):
+        EventHandler(detector, None)
+
 def test_handler_state_on(handler):
     """Verifica que el método state_on cambie el estado interno a True."""
     handler.state_on()
@@ -93,6 +100,10 @@ def test_handler_receive_event(handler):
     assert queue.qsize() == 1
     assert queue.get() == event
 
+    with pytest.raises(ValueError, match="Parametro evento no inicializado"):
+        event = None
+        handler.receive_event(event)
+    
 def test_handler_manage_event(handler, mocker):
     """Verifica el procesamiento y despacho de eventos según su tipo.
 
@@ -201,6 +212,10 @@ def test_handler_event_volume(handler, controller):
     handler._event_volume(EventType.VOL_DOWN)
     controller.change_vol.assert_called_once_with(EventType.VOL_DOWN)
 
+    # Caso 3: Comprobacion TypeError
+    with pytest.raises(TypeError, match="Error de tipo en el parametro event_type."):
+        handler._event_volume("hola")
+    
 def test_handler_discard_alert(handler, mocker):
     """Valida la lógica de filtrado de alertas redundantes por tiempo y hash.
 
@@ -235,6 +250,9 @@ def test_handler_discard_alert(handler, mocker):
     assert handler._discard_alert(obj_1) is False
     assert len(handler._alert_history) == 1 # Se agrega el objeto que se acaba de introducir
 
+    with pytest.raises(ValueError, match="Parametro objeto no inicializado."):
+        handler._discard_alert(None)
+
 def test_handler_calculate_scoring(handler):
     """Comprueba que el cálculo de prioridad (scoring) sea correcto según el objeto.
 
@@ -250,6 +268,9 @@ def test_handler_calculate_scoring(handler):
 
     for obj, result in tests_objects:
         assert handler._calculate_scoring(obj) == result
+
+    with pytest.raises(ValueError, match="Parametro objeto no inicializado."):
+        handler._calculate_scoring(None)
 
 def test_handler_event_detection_without_discard(handler, controller, mocker):
     """Prueba el flujo completo de detección cuando no existen descartes.
