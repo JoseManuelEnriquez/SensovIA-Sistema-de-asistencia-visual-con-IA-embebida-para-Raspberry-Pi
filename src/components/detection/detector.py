@@ -28,7 +28,7 @@ class Detector:
         self._state: bool = True
         self._callback = None
         self._camera: Camera = Camera_wrapped() 
-        self._session = ort.InferenceSession("./model/yolo26n.onnx") # Cambiar por YOLO26
+        self._session = ort.InferenceSession("./src/components/detection/model/yolo26n.onnx") # Cambiar por YOLO26
         self.CONF_THRESHOLD = 0.5 # Esto habra que cambiarlo
         
         # Leemos el archivo yaml que contiene los objetos con su class_id y el riesgo
