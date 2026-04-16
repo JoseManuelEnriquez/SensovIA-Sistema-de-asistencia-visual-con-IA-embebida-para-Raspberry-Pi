@@ -55,7 +55,7 @@ class Button:
             callback (callable): Función sin argumentos que se ejecutará tras 
                 una pulsación válida.
         """
-        if callback == None:
+        if callback is None:
             raise ValueError("El parametro callback debe de estar inicializado.")
         self._callback = callback
 
