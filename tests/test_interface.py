@@ -41,9 +41,9 @@ def test_interface_init(mock_button_class, mock_handler):
     creation_calls = mock_button_class.call_args_list
 
     # Verificamos los pines en el orden en que se instancian en el __init__
-    assert creation_calls[0].kwargs['pin_gpio'] == 3  # Sleep
-    assert creation_calls[1].kwargs['pin_gpio'] == 4  # Vol Up
-    assert creation_calls[2].kwargs['pin_gpio'] == 5  # Vol Down
+    assert creation_calls[0].kwargs['pin_gpio'] == 17  # Sleep
+    assert creation_calls[1].kwargs['pin_gpio'] == 27  # Vol Up
+    assert creation_calls[2].kwargs['pin_gpio'] == 22  # Vol Down
 
     assert creation_calls[0].kwargs['time'] == 2  # Sleep tiene 2 segundos
     assert creation_calls[1].kwargs['time'] == 0  # Vol Up tiene 0
