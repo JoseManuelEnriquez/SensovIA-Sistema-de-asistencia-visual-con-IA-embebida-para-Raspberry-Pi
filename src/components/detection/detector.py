@@ -104,6 +104,9 @@ class Detector:
             if confidence < self.CONF_THRESHOLD: # Si no supera un umbral, no lo contamos
                 continue
             
+            if class_id >= len(self._reference_list):
+                continue
+
             obj = Object(
                 category= self._reference_list[class_id]['nombre'],
                 confidence=confidence,
