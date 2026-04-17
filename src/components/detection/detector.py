@@ -25,11 +25,16 @@ class Detector:
         """Inicia el detector y la camara.
 
         """
+
         self._state: bool = True
         self._callback = None
         self._camera: Camera = Camera_wrapped() 
-        self._session = ort.InferenceSession("./src/components/detection/model/yolo26n.onnx") # Cambiar por YOLO26
-        self.CONF_THRESHOLD = 0.5 # Esto habra que cambiarlo
+
+        # Inicializacion del modelo
+        self._session = ort.InferenceSession("./src/components/detection/model/yolo26n.onnx")
+        self._input_name = self._session.get_inputs()[0].name
+        self._output_name = self._session.get_outputs()[0].name
+        self.CONF_THRESHOLD = 0.5 # Umbral de confianza
         
         # Leemos el archivo yaml que contiene los objetos con su class_id y el riesgo
         try:
@@ -54,9 +59,7 @@ class Detector:
             input_data = self._camera.get_frame() # get_frame ya aplica preprocesamiento
 
             # --- Inferencia ---
-            input_name = self._session.get_inputs()[0].name
-            output_name = self._session.get_outputs()[0].name
-            outputs = self._session.run([output_name], {input_name: input_data})
+            outputs = self._session.run([self._output_name], {self._input_name: input_data})
             prediction = outputs[0]  # Shape: (1, num_detections, 4 + num_classes)
 
             # --- Postprocesamiento ---
