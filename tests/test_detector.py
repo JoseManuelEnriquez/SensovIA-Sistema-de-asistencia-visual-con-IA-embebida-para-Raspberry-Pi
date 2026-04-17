@@ -73,9 +73,6 @@ def test_detector_callback(detector):
     detector.set_callback(callback)
     assert detector._callback != None
 
-def test_detector_detection():
-    pass
-
 def test_detector_state_on(detector):
     detector.state_on()
     assert detector._state == True
