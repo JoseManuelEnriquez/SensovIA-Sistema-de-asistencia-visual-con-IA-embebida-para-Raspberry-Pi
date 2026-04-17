@@ -23,7 +23,6 @@ from components.events.event_type import EventType
 from components.events.events import Event
 import RPi.GPIO as GPIO
 import time
-import signal
 import sys
 import logging
 
@@ -86,17 +85,9 @@ class TestEventHandler(EventHandler):
         )
         logger.info(summary)
 
-# Necesario si queremos parar la prueba antes de tiempo
-def manejador_interrupcion(signum, frame):
-    logger.warning("Interrupción detectada (Ctrl+C). Limpiando...")
-    GPIO.cleanup()
-    sys.exit(0)
-
 def main():
     logger.info("Iniciando prueba de sistema: InputInterface")
     logger.info("Pines: Sleep=3, VolUp=4, VolDown=5")
-    
-    signal.signal(signal.SIGINT, manejador_interrupcion)
     
     handler = TestEventHandler()
     

@@ -1,5 +1,7 @@
 from abc import ABC, abstractmethod
 from .camera_oak import Camera_oak
+import cv2
+import numpy as np
 
 class Camera(ABC):
     """Interfaz abstracta para la gestión de dispositivos de captura.
@@ -49,9 +51,27 @@ class Camera_wrapped(Camera):
         Returns:
             El frame tras aplicar las transformaciones de preprocesamiento.
         """
-        # Como la camara oak ya devuele un frame listo para el modelo no hace falta preprocess
-        return self._camera.get_frame()
+        frame = self._camera.get_frame()
+        return self._preprocess(frame=frame)
 
-    def _preprocess(self):
-        """Aplica las transformaciones específicas para el sensor OAK."""
-        pass
+    def _preprocess(self, frame):
+        """Aplica las transformaciones específicas para el modelo."""
+        target = 640
+
+        # --- Letterbox: resize manteniendo aspect ratio ---
+        h, w = frame.shape[:2]
+        scale = target / max(h, w)
+        new_w, new_h = int(w * scale), int(h * scale)
+
+        resized = cv2.resize(frame, (new_w, new_h))
+
+        # Padding centrado hasta 640x640 con gris neutro (114 es el estándar YOLO)
+        canvas = np.full((target, target, 3), 114, dtype=np.uint8)
+        pad_top  = (target - new_h) // 2
+        pad_left = (target - new_w) // 2
+        canvas[pad_top:pad_top + new_h, pad_left:pad_left + new_w] = resized
+        
+        img_rgb = cv2.cvtColor(canvas, cv2.COLOR_BGR2RGB)
+        img_normalized = img_rgb.astype(np.float32) / 255.0
+        img_transposed = np.transpose(img_normalized, (2, 0, 1))  # HWC -> CHW
+        return np.expand_dims(img_transposed, axis=0)             # CHW -> NCHW
