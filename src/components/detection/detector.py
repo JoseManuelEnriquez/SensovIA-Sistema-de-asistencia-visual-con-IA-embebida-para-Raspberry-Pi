@@ -1,6 +1,4 @@
 import onnxruntime as ort
-import cv2
-import numpy as np
 import yaml
 
 from .object import Object
@@ -30,12 +28,14 @@ class Detector:
         self._callback = None
         self._camera: Camera = Camera_wrapped() 
 
-        # Inicializacion del modelo
+        # Modelo YOLO26 exportado con cabezal uno a uno (end-to-end).
+        # No requiere NMS en el postprocesamiento.
+        # Shape de salida: (1, 300, 6) → [x1, y1, x2, y2, class_id, confidence]
         self._session = ort.InferenceSession("./src/components/detection/model/yolo26n.onnx")
         self._input_name = self._session.get_inputs()[0].name
         self._output_name = self._session.get_outputs()[0].name
         self.CONF_THRESHOLD = 0.5 # Umbral de confianza
-        
+    
         # Leemos el archivo yaml que contiene los objetos con su class_id y el riesgo
         try:
             with open('severity.yaml','r') as f:
@@ -60,11 +60,17 @@ class Detector:
 
             # --- Inferencia ---
             outputs = self._session.run([self._output_name], {self._input_name: input_data})
-            prediction = outputs[0]  # Shape: (1, num_detections, 4 + num_classes)
+            if outputs is None or len(outputs) == 0: 
+                return # Terminar por tensor vacio
+            
+            prediction = outputs[0] # shape: (1, 300, 6)
 
+            if prediction is None or prediction.ndim < 2:
+                return # Terminar tensor mal formado
+            
             # --- Postprocesamiento ---
             object_list = self._apply_filter(prediction[0])
-            if self._callback:
+            if self._callback and object_list:
                 self._callback(Event(EventType.DETECTION, object_list))
 
     def state_on(self):
@@ -86,16 +92,17 @@ class Detector:
         """
         object_list = []
         for det in detections:
-            bbox = det[:4]           # cx, cy, w, h
-            class_scores = det[4:]   # Todas las clases que el modelo detecta
-            class_id = int(np.argmax(class_scores)) # Buscamos quien tiene mayor score porque ese es el class_id que nos interesa de esa caja
-            confidence = float(class_scores[class_id]) # Obtenemos el nivel de confianza
+            x1, y1, x2, y2 = det[:4]
+            class_id = int(det[4])
+            confidence = float(det[5])
             
+            cx = (x1 + x2) / 2
+            cy = (y1 + y2) / 2
+            w = x2 - x1
+            h = y2 - y1
+
             if confidence < self.CONF_THRESHOLD: # Si no supera un umbral, no lo contamos
                 continue
-            
-            # Obtenemos coordenadas (para calcular distancias y direccion)
-            cx, cy, w, h = bbox
             
             obj = Object(
                 category= self._reference_list[class_id]['nombre'],
