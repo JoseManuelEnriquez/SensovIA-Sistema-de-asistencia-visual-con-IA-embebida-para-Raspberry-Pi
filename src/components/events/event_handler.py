@@ -7,6 +7,9 @@ from components.detection import Object
 from multiprocessing import Queue
 from queue import Empty
 import time
+import logging
+
+logger = logging.getLogger(__name__)
 
 class EventHandler:
     """Manejador de eventos que coordina la detección y las alertas.
@@ -84,6 +87,7 @@ class EventHandler:
         except Empty:
             return
         except (ValueError, TypeError, RuntimeError) as e:
+            logger.error(f"EVENT HANDLER: Fallo procesamiento de un evento, {e}", exc_info=True)
             raise RuntimeError(f"Fallo en la cadena de procesamiento de eventos: {e}") from e
         
     def _event_toggle_state(self):
