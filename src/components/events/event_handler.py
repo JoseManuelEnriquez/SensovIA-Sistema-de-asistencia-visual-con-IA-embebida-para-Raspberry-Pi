@@ -88,7 +88,7 @@ class EventHandler:
             return
         except (ValueError, TypeError, RuntimeError) as e:
             logger.error(f"EVENT HANDLER: Fallo procesamiento de un evento, {e}", exc_info=True)
-            raise RuntimeError(f"Fallo en la cadena de procesamiento de eventos: {e}") from e
+            # Si da un error en un evento, lo descartamos no lo reintentamos
         
     def _event_toggle_state(self):
         """Alterna el estado de actividad del detector, el controlador y el manejador."""

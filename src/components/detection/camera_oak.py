@@ -1,5 +1,5 @@
 import depthai as dai
-
+import logging
 """
 CONTEXTO DEL SISTEMA DEPTHAI:
 DepthAI no es únicamente una librería, sino una forma de montar un "circuito" 
@@ -12,6 +12,8 @@ de hardware dentro de la cámara OAK. Elementos clave:
 En este script, utilizamos el nodo 'Camera' para producir mensajes 'ImgFrame',
 los cuales son extraídos mediante un 'request' de salida para su procesamiento.
 """
+
+logger = logging.getLogger(__name__)
 
 class Camera_oak:
     """
@@ -39,6 +41,7 @@ class Camera_oak:
             # 3. Cargamos el pipeline en el dispositivo
             self._pipeline.start()
         except Exception as e:
+            logger.error(f"CAMERA OAK: Error al inicializar camara, {e}", exc_info=True)
             raise RuntimeError(f"No se pudo inicializar la cámara OAK: {e}") from e
 
     def get_frame(self):

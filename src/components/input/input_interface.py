@@ -39,13 +39,19 @@ class InputInterface:
             self._button_vol_up.configure_interrupt(GPIO.FALLING, self._callback_vol_up)
             self._button_vol_down.configure_interrupt(GPIO.FALLING, self._callback_vol_down)
         except ValueError as e:
+            self.cleanup()
             raise RuntimeError(f"Error validacion en los botones: {e}.") from e
         
         except RuntimeError as e:
+            self.cleanup()
             raise RuntimeError(f"Fallo critico al configurar hardware GPIO: {e}.") from e
         
         except Exception as e:
+            self.cleanup()
             raise RuntimeError(f"Error inesperado al inicializar InputInterface: {e}.") from e
+       
+        
+
 
     def _send_event_with_retry(self, event: Event):
         try:

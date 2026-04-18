@@ -1,9 +1,12 @@
 import onnxruntime as ort
 import yaml
+import logging
 
 from .object import Object
 from components.events import Event, EventType
 from .camera_wrapped import Camera, Camera_wrapped
+
+logger = logging.getLogger(__name__)
 
 class Detector:
     """Controlador principal para la detección y filtrado de objetos.
@@ -26,15 +29,26 @@ class Detector:
 
         self._state: bool = True
         self._callback = None
-        self._camera: Camera = Camera_wrapped() 
+        try:
+            self._camera: Camera = Camera_wrapped() 
+        except:
+            raise RuntimeError("No se pudo inicializar la cámara") from e
 
+        self.CONF_THRESHOLD = 0.5 # Umbral de confianza
+        
         # Modelo YOLO26 exportado con cabezal uno a uno (end-to-end).
         # No requiere NMS en el postprocesamiento.
         # Shape de salida: (1, 300, 6) → [x1, y1, x2, y2, class_id, confidence]
-        self._session = ort.InferenceSession("./src/components/detection/model/yolo26n.onnx")
-        self._input_name = self._session.get_inputs()[0].name
-        self._output_name = self._session.get_outputs()[0].name
-        self.CONF_THRESHOLD = 0.5 # Umbral de confianza
+        try:
+            self._session = ort.InferenceSession("./src/components/detection/model/yolo26n.onnx")
+            self._input_name = self._session.get_inputs()[0].name
+            self._output_name = self._session.get_outputs()[0].name
+        except FileNotFoundError as e:
+            logger.critical(f"DETECTION: Modelo ONNX no encontrado: {e}", exc_info=True)
+            raise
+        except Exception as e:
+            logger.critical(f"DETECTION: Fallo al inicializar el modelo ONNX: {e}", exc_info=True)
+            raise
     
         # Leemos el archivo yaml que contiene los objetos con su class_id y el riesgo
         try:
@@ -42,9 +56,11 @@ class Detector:
                 data = yaml.safe_load(f)
                 self._reference_list = data.get('objetos_mapeados', data)
         except FileNotFoundError:
-            print(" Error: No se encontró el archivo de entrada.")
+            logger.critical(f"DETECTION: No se encuentra la lista de objetos", exc_info=True)
+            raise FileNotFoundError("No se encuentra la lista de objetos")
         except Exception as e:
-            print(f" Ocurrió un error: {e}")
+            logger.critical(f"DETECTION: Error inesperado", exc_info=True)
+            raise Exception("Error inesperado")
 
     def set_callback(self, callback):
         self._callback = callback
