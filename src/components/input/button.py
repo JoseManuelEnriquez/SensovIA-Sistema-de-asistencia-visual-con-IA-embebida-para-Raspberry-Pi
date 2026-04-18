@@ -1,5 +1,8 @@
 import RPi.GPIO as GPIO
 import time
+import logging 
+
+logger = logging.getLogger(__name__)
 
 class Button:
     """Representa un botón físico con lógica de pulsación variable.
@@ -20,11 +23,14 @@ class Button:
             pin_gpio: Número del pin en esquema BCM.
             seconds_required: Segundos que debe estar presionado para activar el callback.
         """
+
         if not (2 <= pin_gpio <= 27):
+            logger.critical(f"BUTTON: Valor pin_gpio erroneo {pin_gpio}", exc_info=True)
             raise ValueError(f"Valor de pin_gpio erróneo ({pin_gpio}). Rango permitido: 2 - 27")
         self._pin_gpio = pin_gpio
 
         if time < 0 :
+            logger.critical(f"BUTTON: Tiempo no puede ser negativo", exc_info=True)
             raise ValueError(f"Valor del tiempo no puede ser negativo.")
         self._time_pulsed = time
 
@@ -34,9 +40,11 @@ class Button:
             GPIO.setup(self._pin_gpio, GPIO.IN, pull_up_down=GPIO.PUD_UP)
         except ValueError as e:
             if "mode" in str(e).lower():
+                logger.critical(f"BUTTON: Modo de numeracion erroneo", exc_info=True)
                 raise RuntimeError("Error en el modo de numeración.") from e
             else:
-                raise RuntimeError(f"Error en el pin específico {self._pin_gpio}.") from e
+                logger.critical(f"BUTTON: Error configurar pin {pin_gpio}", exc_info=True)
+                raise RuntimeError(f"Error en el pin específico {pin_gpio}.") from e
 
     def _button_callback(self, pin_gpio: int):
         """Gestiona el evento de interrupción de GPIO internamente.
@@ -56,10 +64,12 @@ class Button:
                 una pulsación válida.
         """
         if callback is None:
+            logger.critical(f"BUTTON: Callback erroneo", exc_info=True)
             raise ValueError("El parametro callback debe de estar inicializado.")
         self._callback = callback
 
         if not(edge == GPIO.FALLING or edge == GPIO.RISING or edge == GPIO.BOTH):
+            logger.critical(f"BUTTON: Valor de edge incorrecto | {edge}", exc_info=True)
             raise ValueError("El parametro edge no es correcto.")
         
         GPIO.add_event_detect(self._pin_gpio, edge, callback=self._button_callback, bouncetime=200)
