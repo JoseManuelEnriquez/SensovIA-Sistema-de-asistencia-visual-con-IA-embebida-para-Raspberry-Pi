@@ -23,14 +23,13 @@ class EventHandler:
         alert_controller (AlertController): Componente que gestiona las salidas de alerta.
     """
 
-    def __init__(self, event_queue: Queue, detector_queue: Queue, alerts_queue: Queue):
+    def __init__(self, detector_queue: Queue, alerts_queue: Queue):
         """Inicializa el EventHandler con sus dependencias y estado inicial.
 
         Args:
             detector: Instancia del detector de objetos.
             alert_controller: Instancia del controlador de alertas.
         """
-        self._event_queue = event_queue
         self._detector = detector_queue
         self._alerts = alerts_queue
 
@@ -41,19 +40,13 @@ class EventHandler:
         self._repetition_threshold: int = 10 # cambiar en un futuro
         self._last_time: int = 0
     
-    def state_on(self):
-        """Activa el procesamiento de eventos del manejador."""
-        self._state = True
+    def toggle_state(self):
+        self._state = not self._state
 
-    def state_sleep(self):
-        """Desactiva el procesamiento de eventos del manejador."""
-        self._state = False
-
-    def manage_event(self):
+    def manage_event(self, event: Event):
         """Extrae y procesa el siguiente evento de la cola.
         """
         try:
-            event: Event = self._event_queue.get() # get es bloqueante
             if event.type == EventType.TOGGLE_STATE:
                 self._event_toggle_state(event)
             
@@ -72,11 +65,7 @@ class EventHandler:
         
     def _event_toggle_state(self, event: Event):
         """Alterna el estado de actividad del detector, el controlador y el manejador."""
-        if self._state:
-            self.state_sleep()
-        else:
-            self.state_on()
-        
+        self.toggle_state()
         self._detector.put(event)
         self._alerts.put(event)
 

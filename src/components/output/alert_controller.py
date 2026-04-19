@@ -15,24 +15,19 @@ class AlertController:
         state: Indica si el componente esta en modo on o sleep.
     """
 
-    def __init__(self, speaker: Speaker, vibration: Vibration):
+    def __init__(self):
         """Inicializa el controlador con los periféricos correspondientes.
 
         Args:
             speaker: Instancia para el manejo del altavoz.
             vibration: Instancia para el manejo del motor de vibración.
         """
-        self._speaker: Speaker = speaker
-        self._vibration: Vibration = vibration
+        self._speaker: Speaker = Speaker(10) # Posible cambio
+        self._vibration: Vibration = Vibration(10) 
         self._state: bool = True
         
-    def state_on(self):
-        """Activa el controlador de alertas para permitir notificaciones."""
-        self._state = True
-
-    def state_sleep(self):
-        """Desactiva el controlador y silencia las salidas de alerta."""
-        self._state = False
+    def toggle_state(self):
+        self._state = not self._state
 
     def change_vol(self, event_type: EventType):
         """Ajusta el volumen del altavoz según el tipo de evento recibido.

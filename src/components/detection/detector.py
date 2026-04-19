@@ -85,13 +85,8 @@ class Detector:
             object_list = self._apply_filter(prediction[0])
             return object_list
 
-    def state_on(self):
-        """Activa el sistema de detección."""
-        self._state = True
-
-    def state_sleep(self):
-        """Pone el sistema de detección en modo de bajo consumo o pausa."""
-        self._state = False
+    def toggle_state(self):
+        self._state = not self._state
 
     def _apply_filter(self, detections: list):
         """Filtra la lista de objetos detectados según criterios de relevancia.
