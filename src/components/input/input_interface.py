@@ -2,6 +2,7 @@ from .button import Button
 from components.events import Event, EventHandler, EventType
 import RPi.GPIO as GPIO
 import logging 
+from multiprocessing import Queue
 
 logger = logging.getLogger(__name__)
 
@@ -19,14 +20,14 @@ class InputInterface:
         _gestor: Objeto encargado de la lógica de gestión del sistema al que se notifican los eventos de entrada.
     """
     
-    def __init__(self, handler):
+    def __init__(self, event_queue: Queue):
         """Inicializa la interfaz de entrada y configura las interrupciones.
 
         Args:
             gestor: Instancia del controlador o gestor que procesará las acciones
                 derivadas de las pulsaciones.
         """
-        self._handler: EventHandler = handler
+        self._queue: Queue = event_queue
 
         try:
             # Configuración de pines y tiempos de rebote/pulsación larga
@@ -50,16 +51,13 @@ class InputInterface:
             self.cleanup()
             raise RuntimeError(f"Error inesperado al inicializar InputInterface: {e}.") from e
        
-        
-
-
     def _send_event_with_retry(self, event: Event):
         try:
-            self._handler.receive_event(event)
+            self._queue.put(event)
         except ValueError as e:
             logger.error(f"INTERFACE: Fallo al enviar evento {event.type}, reintentando: {e}", exc_info=True)
             try:
-                self._handler.receive_event(event)
+                self._queue.put(event)
             except ValueError as e:
                 logger.error(f"INTERFACE: Fallo definitivo al enviar evento {event.type}", exc_info=True)
                 raise
