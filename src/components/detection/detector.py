@@ -1,6 +1,7 @@
 import onnxruntime as ort
 import yaml
 import logging
+from multiprocessing import Queue
 
 from .object import Object
 from components.events import Event, EventType
@@ -28,7 +29,6 @@ class Detector:
         """
 
         self._state: bool = True
-        self._callback = None
         try:
             self._camera: Camera = Camera_wrapped() 
         except:
@@ -62,10 +62,7 @@ class Detector:
             logger.critical(f"DETECTION: Error inesperado", exc_info=True)
             raise Exception("Error inesperado")
 
-    def set_callback(self, callback):
-        self._callback = callback
-
-    def detection(self):
+    def detection(self, queue: Queue):
         """Ejecuta el ciclo principal de captura y reconocimiento de objetos.
 
         Coordina la obtención del frame, el paso por el modelo de IA y la 
@@ -86,8 +83,8 @@ class Detector:
             
             # --- Postprocesamiento ---
             object_list = self._apply_filter(prediction[0])
-            if self._callback and object_list:
-                self._callback(Event(EventType.DETECTION, object_list))
+            if queue and object_list:
+                queue.put(Event(EventType.DETECTION, object_list))
 
     def state_on(self):
         """Activa el sistema de detección."""
