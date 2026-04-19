@@ -62,7 +62,7 @@ class Detector:
             logger.critical(f"DETECTION: Error inesperado", exc_info=True)
             raise Exception("Error inesperado")
 
-    def detection(self, queue: Queue):
+    def detection(self):
         """Ejecuta el ciclo principal de captura y reconocimiento de objetos.
 
         Coordina la obtención del frame, el paso por el modelo de IA y la 
@@ -83,8 +83,7 @@ class Detector:
             
             # --- Postprocesamiento ---
             object_list = self._apply_filter(prediction[0])
-            if queue and object_list:
-                queue.put(Event(EventType.DETECTION, object_list))
+            return object_list
 
     def state_on(self):
         """Activa el sistema de detección."""
