@@ -1,42 +1,26 @@
 import pytest
 import time
-from queue import Empty
+from unittest.mock import MagicMock
 
 # =================================================================
 # FIXTURES
 # =================================================================
 
-# Simulamos el objeto detector del event_handler
-@pytest.fixture 
-def detector(mocker):
-    """Simula el objeto Detector del event_handler.
-
-    Args:
-        mocker: El objeto fixture de pytest-mock para realizar patch.
-
-    Returns:
-        MagicMock: Una instancia simulada de la clase Detector.
-    """
-    mocker_class = mocker.patch('components.events.event_handler.Detector', autospec=True)
-    return mocker_class.return_value # Necesario para que devuelva una instancia del objeto
-
-# Simulamos el objeto AlertController del event_handler
 @pytest.fixture
-def controller(mocker):
-    """Simula el objeto AlertController del event_handler.
+def mock_event():
+    return MagicMock()
 
-    Args:
-        mocker: El objeto fixture de pytest-mock para realizar patch.
+@pytest.fixture
+def mock_detector():
+    return MagicMock()
 
-    Returns:
-        MagicMock: Una instancia simulada de la clase AlertController.
-    """
-    mocker_class = mocker.patch('components.events.event_handler.AlertController', autospec=True)
-    return mocker_class.return_value
+@pytest.fixture
+def mock_alerts():
+    return MagicMock()
 
 # fixture para cuando no quiera crear en la funcion test un objeto EventHandler
 @pytest.fixture
-def handler(detector, controller):
+def handler(mock_event, mock_detector, mock_alerts):
     """Proporciona una instancia preconfigurada de EventHandler.
 
     Args:
@@ -46,64 +30,33 @@ def handler(detector, controller):
     Returns:
         EventHandler: Una instancia real de EventHandler inyectada con mocks.
     """
+
     from components.events.event_handler import EventHandler
-    return EventHandler(detector, controller)
+    return EventHandler(mock_detector, mock_alerts)
 
 # =================================================================
 # FUNCIONES TESTS DE EVENT_HANDLER
 # =================================================================
 
-def test_handler_init(handler, detector, controller):
+def test_handler_init(handler, mock_event, mock_detector, mock_alerts):
     """Verifica que el handler se inicialice con el estado y dependencias correctos.
 
     Comprueba que los atributos privados se asignen según los
     valores por defecto y las dependencias inyectadas.
     """
-    assert handler._detector == detector
-    assert handler._alert_controller == controller
+    from components.events.event_handler import EventHandler
+    assert handler._detector == mock_detector
+    assert handler._alerts == mock_alerts
     assert handler._state == True
     assert handler._repetition_threshold == 10
     assert handler._last_time == 0
-
-    from components.events.event_handler import EventHandler
-    with pytest.raises(ValueError, match="Detector no inicializado"):
-        EventHandler(None, controller)
-
-    with pytest.raises(ValueError, match="Controlador de alertas no inicializado"):
-        EventHandler(detector, None)
-
-def test_handler_state_on(handler):
-    """Verifica que el método state_on cambie el estado interno a True."""
-    handler.state_on()
+    
+def test_handler_toggle_state(handler):
+    handler.toggle_state()
+    assert handler._state == False
+    handler.toggle_state()
     assert handler._state == True
 
-def test_handler_state_sleep(handler):
-    """Verifica que el método state_sleep cambie el estado interno a False."""
-    handler.state_sleep()
-    assert handler._state == False 
-
-def test_handler_receive_event(handler):
-    """Verifica la inserción correcta de eventos en la cola interna.
-
-    Args:
-        handler: La instancia de EventHandler a probar.
-    """
-    from components.events.events import Event
-    from components.events.event_type import EventType
-
-    event = Event(EventType.TOGGLE_STATE, None)
-
-    handler.receive_event(event)
-
-    queue = handler._event_queue
-
-    assert queue.qsize() == 1
-    assert queue.get() == event
-
-    with pytest.raises(ValueError, match="Parametro evento no inicializado"):
-        event = None
-        handler.receive_event(event)
-    
 def test_handler_manage_event(handler, mocker):
     """Verifica el procesamiento y despacho de eventos según su tipo.
 
@@ -122,11 +75,7 @@ def test_handler_manage_event(handler, mocker):
     from components.events.events import Event
     from components.events.event_type import EventType
     
-    # 2. Comprobamos cuando la cola esta vacia. Tiene un bloque try/except para la excepcion Empty, 
-    # por lo que no deberia de saltar nada
-    handler.manage_event()
-
-    # 3. Definimos los eventos que vamos a insertar y manejar 
+    # 2. Definimos los eventos que vamos a insertar y manejar 
     eventos = [
         Event(EventType.TOGGLE_STATE, None),
         Event(EventType.VOL_UP, None),
@@ -135,28 +84,18 @@ def test_handler_manage_event(handler, mocker):
     ]
 
     for e in eventos:
-        handler.receive_event(e)
+        handler.manage_event(e)
         
-    '''
-    Al usar queue de multiprocessing, al insertar serializa los datos por lo que tarda un tiempo
-    Como estamos en un ambiente de prueba, va tan rapido que no da tiempo y da error porque get_noawait(),
-    intenta obtener un evento pero ve que esta vacio porque no dio tiempo a insertarlo
-    '''
-    time.sleep(0.1)
-
-    for _ in range(len(eventos)+1): # Llamamos a manage_event tantas veces como eventos hayamos insertado
-        handler.manage_event()
-
-    # 4. Verificamos si al hacer las 4 llamadas manage_event, se llaman a las funciones que quiero
+    # 3. Verificamos si al hacer las 4 llamadas manage_event, se llaman a las funciones que quiero
     mock_toggle.assert_called_once()
 
     assert mock_volume.call_count == 2
-    mock_volume.assert_any_call(EventType.VOL_UP)
-    mock_volume.assert_any_call(EventType.VOL_DOWN)
+    mock_volume.assert_any_call(eventos[1])
+    mock_volume.assert_any_call(eventos[2])
 
     mock_detection.assert_called_once_with(None)
 
-def test_handler_event_toggle_state(handler, detector, controller):
+def test_handler_event_toggle_state(handler, mock_detector, mock_alerts):
     """Verifica la lógica de conmutación de estado entre ON y SLEEP.
 
     Asegura que al alternar el estado, se notifique correctamente tanto al
@@ -167,24 +106,28 @@ def test_handler_event_toggle_state(handler, detector, controller):
         detector: El mock del detector inyectado.
         controller: El mock del controlador inyectado.
     """
+
+    from components.events.events import Event
+    from components.events.event_type import EventType
+    event = Event(EventType.TOGGLE_STATE, None)
     
     # 1. Caso: Estado Actual ON => Cambia a SLEEP
-    handler.state_on() # Esta funcion ya esta comprobada
-    
-    handler._event_toggle_state()
-    detector.state_sleep.assert_called_once()
-    controller.state_sleep.assert_called_once()
+    handler._event_toggle_state(event)
+    mock_detector.put.assert_called_once()
+    mock_alerts.put.assert_called_once()
     assert handler._state == False
+    
+    mock_detector.reset_mock()
+    mock_alerts.reset_mock()
 
     # 2. Caso: Estado Actual SLEEP => Cambia a ON
-    handler.state_sleep()
+    handler._event_toggle_state(event)
 
-    handler._event_toggle_state()
-    detector.state_on.assert_called_once()
-    controller.state_on.assert_called_once()
+    mock_detector.put.assert_called_once()
+    mock_alerts.put.assert_called_once()
     assert handler._state == True
 
-def test_handler_event_volume(handler, controller):
+def test_handler_event_volume(handler, mock_alerts):
     """Verifica que el cambio de volumen solo ocurra cuando el sistema está activo.
 
     Comprueba dos escenarios:
@@ -193,27 +136,30 @@ def test_handler_event_volume(handler, controller):
        correctamente hacia el controlador.
     """
     from components.events.event_type import EventType
+    from components.events.events import Event
 
     # Caso 1: State = sleep => No se cambia volumen
-    handler.state_sleep()
-    handler._event_volume(EventType.VOL_UP)
-    assert controller.change_vol.call_count == 0
+    handler.toggle_state()
+    event_vol_up = Event(EventType.VOL_UP, None)
+    handler._event_volume(event_vol_up)
+    assert mock_alerts.put.call_count == 0
 
-    # Caso 2: State => ON => Se llama a change_vol con parametro correcto
-    handler.state_on()
+    # Caso 2: State => ON => Se llama a put con parametro correcto
+    handler.toggle_state()
 
     # 2.1: Probamos con parametro VOL_UP
-    handler._event_volume(EventType.VOL_UP)
-    controller.change_vol.assert_called_once_with(EventType.VOL_UP)
+    handler._event_volume(event_vol_up)
+    mock_alerts.put.assert_called_once_with(event_vol_up)
 
-    controller.reset_mock() # Para que no cuente dos veces change_vol
+    mock_alerts.reset_mock() # Para que no cuente dos veces put
 
     # 2.2: Probamos con parametro VOL_DOWN
-    handler._event_volume(EventType.VOL_DOWN)
-    controller.change_vol.assert_called_once_with(EventType.VOL_DOWN)
+    event_vol_down = Event(EventType.VOL_DOWN, None)
+    handler._event_volume(event_vol_down)
+    mock_alerts.put.assert_called_once_with(event_vol_down)
 
     # Caso 3: Comprobacion TypeError
-    with pytest.raises(TypeError, match="Error de tipo en el parametro event_type."):
+    with pytest.raises(TypeError, match="Error de tipo en el parametro event."):
         handler._event_volume("hola")
     
 def test_handler_discard_alert(handler, mocker):
@@ -272,7 +218,7 @@ def test_handler_calculate_scoring(handler):
     with pytest.raises(ValueError, match="Parametro objeto no inicializado."):
         handler._calculate_scoring(None)
 
-def test_handler_event_detection_without_discard(handler, controller, mocker):
+def test_handler_event_detection_without_discard(handler, mock_alerts, mocker):
     """Prueba el flujo completo de detección cuando no existen descartes.
 
     Verifica que:
@@ -298,19 +244,19 @@ def test_handler_event_detection_without_discard(handler, controller, mocker):
     )
 
     # Caso 1: State => Sleep
-    handler.state_sleep()
+    handler.toggle_state()
     handler._event_detection(test_objects)
-    assert controller.notify_alerts.call_count == 0
+    assert mock_alerts.put.call_count == 0
 
     # Case 2: State => ON
-    handler.state_on()
+    handler.toggle_state()
     handler._event_detection(test_objects)
     # NOTA: De la lista actual no se descarta ningun objeto
     assert mock_discard.call_count == len(test_objects)
     assert mock_score.call_count == len(test_objects)
-    controller.notify_alerts.assert_called_once()
+    mock_alerts.put.assert_called_once()
 
-def test_handler_event_detection_with_discard(handler, controller, mocker):
+def test_handler_event_detection_with_discard(handler, mock_alerts, mocker):
     """Verifica que el flujo de detección filtre correctamente las alertas redundantes.
 
     Este test asegura que, ante una lista de objetos detectados, solo aquellos 
@@ -329,9 +275,8 @@ def test_handler_event_detection_with_discard(handler, controller, mocker):
         return_value=100 # Necesario para que sort pueda ordenar
     )
 
-    handler.state_on()
     handler._event_detection(test_objects)
-    args, kwargs = controller.notify_alerts.call_args_list[0]
+    args, kwargs = mock_alerts.put.call_args_list[0]
     # Comprobar que se ha descartado un objeto y solo tenemos dos alertas
-    result_list = args[0]
-    assert len(result_list) == 2
+    event = args[0]
+    assert len(event.data) == 2
