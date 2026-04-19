@@ -1,6 +1,10 @@
 from .button import Button
 from components.events import Event, EventHandler, EventType
 import RPi.GPIO as GPIO
+import logging 
+from multiprocessing import Queue
+
+logger = logging.getLogger(__name__)
 
 class InputInterface:
     """Interfaz de entrada para el manejo de botones físicos mediante GPIO.
@@ -16,14 +20,14 @@ class InputInterface:
         _gestor: Objeto encargado de la lógica de gestión del sistema al que se notifican los eventos de entrada.
     """
     
-    def __init__(self, handler):
+    def __init__(self, event_queue: Queue):
         """Inicializa la interfaz de entrada y configura las interrupciones.
 
         Args:
             gestor: Instancia del controlador o gestor que procesará las acciones
                 derivadas de las pulsaciones.
         """
-        self._handler: EventHandler = handler
+        self._queue: Queue = event_queue
 
         try:
             # Configuración de pines y tiempos de rebote/pulsación larga
@@ -36,13 +40,27 @@ class InputInterface:
             self._button_vol_up.configure_interrupt(GPIO.FALLING, self._callback_vol_up)
             self._button_vol_down.configure_interrupt(GPIO.FALLING, self._callback_vol_down)
         except ValueError as e:
+            self.cleanup()
             raise RuntimeError(f"Error validacion en los botones: {e}.") from e
         
         except RuntimeError as e:
+            self.cleanup()
             raise RuntimeError(f"Fallo critico al configurar hardware GPIO: {e}.") from e
         
         except Exception as e:
+            self.cleanup()
             raise RuntimeError(f"Error inesperado al inicializar InputInterface: {e}.") from e
+       
+    def _send_event_with_retry(self, event: Event):
+        try:
+            self._queue.put(event)
+        except ValueError as e:
+            logger.error(f"INTERFACE: Fallo al enviar evento {event.type}, reintentando: {e}", exc_info=True)
+            try:
+                self._queue.put(event)
+            except ValueError as e:
+                logger.error(f"INTERFACE: Fallo definitivo al enviar evento {event.type}", exc_info=True)
+                raise
 
     def _callback_sleep(self):
         """Manejador de evento para el botón de suspensión.
@@ -50,23 +68,21 @@ class InputInterface:
         Se ejecuta cuando se detecta un flanco de bajada en el pin del botón sleep.
         """
         # Dejamos el parametro dato como None (por defecto), porque no se requiere enviar datos.
-        self._handler.receive_event(Event(EventType.TOGGLE_STATE))
-
+        self._send_event_with_retry(Event(EventType.TOGGLE_STATE))
+        
     def _callback_vol_up(self):
         """Manejador de evento para el botón de subir volumen.
         
         Se ejecuta cuando se detecta un flanco de bajada en el pin de volumen arriba.
         """
-        # Dejamos el parametro dato como None (por defecto), porque no se requiere enviar datos.
-        self._handler.receive_event(Event(EventType.VOL_UP))
+        self._send_event_with_retry(Event(EventType.VOL_UP))
 
     def _callback_vol_down(self):
         """Manejador de evento para el botón de bajar volumen.
         
         Se ejecuta cuando se detecta un flanco de bajada en el pin de volumen abajo.
         """
-        # Dejamos el parametro dato como None (por defecto), porque no se requiere enviar datos.
-        self._handler.receive_event(Event(EventType.VOL_DOWN))
+        self._send_event_with_retry(Event(EventType.VOL_DOWN))
 
     def cleanup(self):
         """Libera los recursos de los botones."""

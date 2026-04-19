@@ -27,59 +27,48 @@ def detector(mock_session):
 # FUNCIONES TESTS DE DETECTOR
 # =================================================================
 
-def test_detector_init(detector, mock_session, capsys):
-    
+def test_detector_init(detector, mock_session, caplog):
+    import logging 
     # Check 1 => Estado inicial activo
     assert detector._state == True
-
-    # Check 2 => callback sin definir
-    assert detector._callback is None
     
-    # Check 3 => Umbral de confianza
+    # Check 2 => Umbral de confianza
     assert detector.CONF_THRESHOLD == 0.5
 
-    # Check 4 => Carga input, output names
+    # Check 3 => Carga input, output names
     assert detector._input_name  == mock_session.get_inputs()[0].name
     assert detector._output_name == mock_session.get_outputs()[0].name
 
-    # Check 5 => Carga del yaml correcto
+    # Check 4 => Carga del yaml correcto
     assert detector._reference_list == [{'nombre': 'persona', 'riesgo': 'alto'}]
 
-    # Check 6 => yaml no encontrado
-    with patch("onnxruntime.InferenceSession", return_value=mock_session), \
-         patch("components.detection.detector.Camera_wrapped"), \
-         patch("builtins.open", side_effect=FileNotFoundError):
-            from components.detection.detector import Detector
-            Detector()
-    captured = capsys.readouterr()
-    assert "No se encontró el archivo de entrada" in captured.out
+    # Check 5 => yaml no encontrado
+    with caplog.at_level(logging.CRITICAL):
+        with patch("onnxruntime.InferenceSession", return_value=mock_session), \
+            patch("components.detection.detector.Camera_wrapped"), \
+            patch("builtins.open", side_effect=FileNotFoundError):
+                with pytest.raises(FileNotFoundError,match="No se encuentra la lista de objetos"):
+                    from components.detection.detector import Detector
+                    Detector()
+                    
+    assert "DETECTION: No se encuentra la lista de objetos" in caplog.text
 
-    # Check 7 => Error inesperado
-    with patch("onnxruntime.InferenceSession", return_value=mock_session), \
-         patch("components.detection.detector.Camera_wrapped"), \
-         patch("builtins.open", side_effect=Exception("error inesperado")):
-            from components.detection.detector import Detector
-            Detector()
-    captured = capsys.readouterr()
-    assert "error inesperado" in captured.out
+    # Check 6 => Error inesperado
+    with caplog.at_level(logging.CRITICAL):
+        with patch("onnxruntime.InferenceSession", return_value=mock_session), \
+            patch("components.detection.detector.Camera_wrapped"), \
+            patch("builtins.open", side_effect=Exception("Error inesperado")):
+                with pytest.raises(Exception,match="Error inesperado"):
+                    from components.detection.detector import Detector
+                    Detector()
+                    
+    assert "DETECTION: Error inesperado" in caplog.text
 
-def test_detector_callback(detector):
-    callback = lambda: print("callback")
-
-    # Caso 1 => No se ha seteado la funcion callback
-    assert detector._callback == None
-
-    # Caso 2 => Se ha seteado la funcion callback
-    detector.set_callback(callback)
-    assert detector._callback != None
-
-def test_detector_state_on(detector):
-    detector.state_on()
-    assert detector._state == True
-
-def test_detector_state_sleep(detector):
-    detector.state_sleep()
+def test_detector_toggle_state(detector):
+    detector.toggle_state()
     assert detector._state == False
+    detector.toggle_state()
+    assert detector._state == True
 
 def test_detector_apply_filter(detector):
     detector._reference_list = [

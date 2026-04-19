@@ -84,10 +84,10 @@ def test_interface_callbacks_logic(mock_handler, mock_button_class):
     ]
 
     for callback, expected_type in tests:
-        mock_handler.receive_event.reset_mock() # Limpiamos para cada iteración
+        mock_handler.put.reset_mock() # Limpiamos para cada iteración
         callback()
         
-        assert mock_handler.receive_event.call_count == 1 # Se ha llamado una vez
+        assert mock_handler.put.call_count == 1 # Se ha llamado una vez
 
-        event = mock_handler.receive_event.call_args.args[0] # Tipo de evento
+        event = mock_handler.put.call_args.args[0] # Tipo de evento
         assert event.type == expected_type
