@@ -23,22 +23,16 @@ class EventHandler:
         alert_controller (AlertController): Componente que gestiona las salidas de alerta.
     """
 
-    def __init__(self, detector: Detector, alert_controller: AlertController):
+    def __init__(self, event_queue: Queue, detector_queue: Queue, alerts_queue: Queue):
         """Inicializa el EventHandler con sus dependencias y estado inicial.
 
         Args:
             detector: Instancia del detector de objetos.
             alert_controller: Instancia del controlador de alertas.
         """
-        self._event_queue: Queue = Queue()
-        
-        if alert_controller is None:
-            raise ValueError(f"Controlador de alertas no inicializado")
-        self._alert_controller: AlertController = alert_controller
-
-        if detector is None:
-            raise ValueError(f"Detector no inicializado")
-        self._detector: Detector = detector
+        self._event_queue = event_queue
+        self._detector = detector_queue
+        self._alerts = alerts_queue
 
         self._state: bool = True # Cuando True = on, False = off
         
@@ -46,17 +40,7 @@ class EventHandler:
         self._alert_history: set = set()
         self._repetition_threshold: int = 10 # cambiar en un futuro
         self._last_time: int = 0
-
-    def receive_event(self, event: Event):
-        """Añade un nuevo evento a la cola de procesamiento.
-
-        Args:
-            event: El objeto evento a ser procesado.
-        """
-        if event is None:
-            raise ValueError("Parametro evento no inicializado")
-        self._event_queue.put(event)
-        
+    
     def state_on(self):
         """Activa el procesamiento de eventos del manejador."""
         self._state = True
@@ -67,41 +51,36 @@ class EventHandler:
 
     def manage_event(self):
         """Extrae y procesa el siguiente evento de la cola.
-
-        Si la cola está vacía, finaliza la ejecución de forma segura.
         """
         try:
-            event: Event = self._event_queue.get_nowait() # Si la cola esta vacia, la funcion get_nowait genera una excepcion Empty
-            if event.type.value == EventType.TOGGLE_STATE.value:
-                self._event_toggle_state()
+            event: Event = self._event_queue.get() # get es bloqueante
+            if event.type == EventType.TOGGLE_STATE:
+                self._event_toggle_state(event)
             
-            elif event.type.value == EventType.VOL_UP.value:
-                self._event_volume(event.type)
+            elif event.type == EventType.VOL_UP:
+                self._event_volume(event)
 
-            elif event.type.value == EventType.VOL_DOWN.value:
-                self._event_volume(event.type)
+            elif event.type == EventType.VOL_DOWN:
+                self._event_volume(event)
             
-            elif event.type.value == EventType.DETECTION.value:
+            elif event.type == EventType.DETECTION:
                 self._event_detection(event.data)
 
-        except Empty:
-            return
         except (ValueError, TypeError, RuntimeError) as e:
             logger.error(f"EVENT HANDLER: Fallo procesamiento de un evento, {e}", exc_info=True)
             # Si da un error en un evento, lo descartamos no lo reintentamos
         
-    def _event_toggle_state(self):
+    def _event_toggle_state(self, event: Event):
         """Alterna el estado de actividad del detector, el controlador y el manejador."""
         if self._state:
-            self._detector.state_sleep()
-            self._alert_controller.state_sleep()
             self.state_sleep()
         else:
-            self._detector.state_on()
-            self._alert_controller.state_on()
             self.state_on()
+        
+        self._detector.put(event)
+        self._alerts.put(event)
 
-    def _event_volume(self, event_type: EventType):
+    def _event_volume(self, event: Event):
         """Gestiona el cambio de volumen en el controlador de alertas.
 
         Args:
@@ -110,13 +89,10 @@ class EventHandler:
         if not(self._state):
             return
         
-        if not(isinstance(event_type, EventType)):
-            raise TypeError("Error de tipo en el parametro event_type.")
+        if not(isinstance(event, Event)):
+            raise TypeError("Error de tipo en el parametro event.")
 
-        if event_type == EventType.VOL_UP:
-            self._alert_controller.change_vol(event_type)
-        else:
-            self._alert_controller.change_vol(event_type)
+        self._alerts.put(event)
 
     def _event_detection(self, objects: list):
         """Procesa una lista de objetos detectados y notifica las alertas válidas.
@@ -136,7 +112,8 @@ class EventHandler:
                     object_list.append(obj)
 
             object_list.sort()
-            self._alert_controller.notify_alerts(object_list)
+            event = Event(EventType.DETECTION, object_list)
+            self._alerts.put(event)
         except ValueError as e:
             raise RuntimeError(f"Error en el manejo de evento deteccion: {e}.") from e
 
