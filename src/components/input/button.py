@@ -12,16 +12,30 @@ class Button:
     durante un tiempo determinado mediante interrupciones.
 
     Attributes:
-        pin_gpio (int): El número del pin BCM al que está conectado el botón.
-        time (int): Tiempo mínimo en segundos para validar la pulsación.
+        _pin_gpio (int): Número del pin BCM al que está conectado el botón.
+        _time_pulsed (int): Tiempo mínimo en segundos para validar la pulsación.
+        _callback (callable | None): Función registrada para ejecutarse tras
+            una pulsación válida.
     """
 
     def __init__(self, pin_gpio: int, time: int):
-        """Inicializa el botón y configura el pin GPIO.
+        """Inicializa el botón y configura el pin GPIO en modo Pull-Up.
+
+        Valida los parámetros de entrada, establece el modo de numeración BCM
+        y configura la resistencia pull-up interna del pin indicado.
 
         Args:
-            pin_gpio: Número del pin en esquema BCM.
-            seconds_required: Segundos que debe estar presionado para activar el callback.
+            pin_gpio (int): Número del pin en esquema BCM. Debe estar en el
+                rango [2, 27].
+            time (int): Segundos que debe mantenerse presionado el botón para
+                que se considere una pulsación válida. Debe ser >= 0.
+                Si es 0, cualquier pulsación se considera válida.
+
+        Raises:
+            ValueError: Si ``pin_gpio`` está fuera del rango permitido [2, 27],
+                si ``time`` es negativo, o si hay un error al configurar el
+                modo de numeración GPIO.
+            RuntimeError: Si ocurre un error de hardware al configurar el pin.
         """
 
         if not (2 <= pin_gpio <= 27):
@@ -47,22 +61,50 @@ class Button:
         logger.info(f"Boton gpio {pin_gpio} inicializado correctamente")
 
     def _button_callback(self, pin_gpio: int):
-        """Gestiona el evento de interrupción de GPIO internamente.
+        """Gestiona el evento de interrupción GPIO de forma interna.
+
+        Es invocado automáticamente por ``RPi.GPIO`` al detectar un flanco
+        en el pin. Verifica si la pulsación cumple el tiempo mínimo requerido
+        y, en ese caso, ejecuta el callback registrado por el usuario.
 
         Args:
-            pin_gpio: El pin que disparó la interrupción (enviado por RPi.GPIO).
-            El parametro pin_gpio es necesario por add_event_detect()
+            pin_gpio (int): Número del pin que disparó la interrupción.
+                Este parámetro es inyectado automáticamente por
+                ``GPIO.add_event_detect()`` y no debe pasarse manualmente.
+
+        Note:
+            Este método es de uso interno. No debe llamarse directamente.
         """   
         if self.check_pulsed():
             logger.debug(f"Pulsacion activada boton {self._pin_gpio}")
             self._callback()
 
     def configure_interrupt(self, edge, callback):
-        """Registra la función a ejecutar y activa la detección de eventos.
+        """Registra el callback y activa la detección de eventos en el pin.
+
+        Asocia una función al botón y configura la interrupción GPIO para
+        el tipo de flanco indicado. A partir de este momento, cada vez que
+        se detecte el flanco y la pulsación supere el tiempo mínimo, se
+        ejecutará ``callback``.
 
         Args:
-            callback (callable): Función sin argumentos que se ejecutará tras 
+            edge (int): Tipo de flanco que dispara la interrupción. Debe ser
+                uno de los valores de ``RPi.GPIO``:
+
+                - ``GPIO.FALLING``: flanco de bajada (botón presionado en Pull-Up).
+                - ``GPIO.RISING``: flanco de subida (botón liberado en Pull-Up).
+                - ``GPIO.BOTH``: cualquier cambio de estado.
+
+            callback (callable): Función sin argumentos que se ejecutará tras
                 una pulsación válida.
+
+        Raises:
+            ValueError: Si ``edge`` no es ``GPIO.FALLING``, ``GPIO.RISING``
+                ni ``GPIO.BOTH``.
+            TypeError: Si ``callback`` no es invocable o no está correctamente
+                inicializado.
+            RuntimeError: Si ocurre un error al registrar la interrupción en
+                el sistema GPIO.
         """
         self._callback = callback
 
@@ -81,17 +123,27 @@ class Button:
         logger.info(f"Interrupcion boton {self._pin_gpio} configurada")
 
     def check_pulsed(self):  
-        """Mide la duración de la pulsación actual.
+        """Mide la duración de la pulsación actual y comprueba si es válida.
 
-        Bloquea la ejecución mientras el botón está presionado para calcular
-        si el tiempo transcurrido supera el umbral requerido.
+        Bloquea la ejecución del hilo mientras el pin permanece en estado
+        ``LOW``, hasta que el botón se libere o se supere el umbral de tiempo
+        más un segundo de margen. Finalizado el bloqueo, evalúa si la
+        duración superó ``_time_pulsed``.
 
         Returns:
-            bool: True si la pulsación duró más que seconds_required, False en caso contrario.
+            bool: ``True`` si la pulsación duró al menos ``_time_pulsed``
+            segundos, o si ``_time_pulsed`` es 0 (cualquier pulsación es
+            válida). ``False`` en caso contrario.
+
+        Note:
+            El bucle añade un segundo de margen (``_time_pulsed + 1``) como
+            tiempo máximo de espera para evitar bloqueos indefinidos en caso
+            de que el pin quede en estado bajo por un fallo de hardware.
         """
+       
         if self._time_pulsed == 0:
             return True
-        
+       
         init: int = time.time()
         fin: int = time.time()
 
