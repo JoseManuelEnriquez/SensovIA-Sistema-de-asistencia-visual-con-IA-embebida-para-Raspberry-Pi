@@ -16,7 +16,6 @@ ruta_src = os.path.join(raiz_tfg, 'src')
 # 3. Añadir 'src' al path para que 'import components' funcione
 sys.path.insert(0, ruta_src)
 
-# Ahora los imports funcionarán correctamente
 from components.input.input_interface import InputInterface
 from components.events.event_handler import EventHandler
 from components.events.event_type import EventType
@@ -88,13 +87,12 @@ class TestEventHandler(EventHandler):
         logger.info(summary)
 
 def main():
-    logger.info("Iniciando prueba de sistema: InputInterface")
+    logger.info("\nIniciando prueba de sistema: InputInterface")
     logger.info("Pines: Sleep=17, VolUp=27, VolDown=22")
     event_queue = Queue()
     handler = TestEventHandler()
     
     try:
-        # Intentamos inicializar la interfaz
         input_interface = InputInterface(event_queue)
         logger.info("✓ InputInterface cargada correctamente")
         
