@@ -31,7 +31,7 @@ class InputInterface:
         self._queue: Queue = event_queue
 
         try:
-            # Configuración de pines y tiempos de rebote/pulsación larga
+            # Configuración de pines y tiempos de pulsación
             self._button_sleep: Button = Button(pin_gpio=17, time=2)
             self._button_vol_up: Button = Button(pin_gpio=27, time=0)
             self._button_vol_down: Button = Button(pin_gpio=22, time=0)
@@ -40,40 +40,27 @@ class InputInterface:
             self._button_sleep.configure_interrupt(GPIO.FALLING, self._callback_sleep)
             self._button_vol_up.configure_interrupt(GPIO.FALLING, self._callback_vol_up)
             self._button_vol_down.configure_interrupt(GPIO.FALLING, self._callback_vol_down)
-        except ValueError as e:
+        except (ValueError, RuntimeError):
+            logger.error(f"Error inicializacion InputInterface")
             self.cleanup()
-            raise RuntimeError(f"Error validacion en los botones: {e}.") from e
-        
-        except RuntimeError as e:
-            self.cleanup()
-            raise RuntimeError(f"Fallo critico al configurar hardware GPIO: {e}.") from e
-        
-        except Exception as e:
-            self.cleanup()
-            raise RuntimeError(f"Error inesperado al inicializar InputInterface: {e}.") from e
-        
+            raise
         logger.info("Interfaz entrada inicializada correctamente")
 
-    def _send_event_with_retry(self, event: Event):
+    def _send_event(self, event: Event):
         try:
             logger.debug(f"Enviando evento {event.type}")
             self._queue.put(event)
-        except ValueError as e:
-            logger.error(f"INTERFACE: Fallo al enviar evento {event.type}, reintentando: {e}", exc_info=True)
-            try:
-                self._queue.put(event)
-            except ValueError as e:
-                logger.error(f"INTERFACE: Fallo definitivo al enviar evento {event.type}", exc_info=True)
-                raise
+        except ValueError:
+            logger.warning(f"Evento {event.type} descartado: Cola de eventos cerrada", exc_info=True)
+            # Descartamos el evento
 
     def _callback_sleep(self):
         """Manejador de evento para el botón de suspensión.
         
         Se ejecuta cuando se detecta un flanco de bajada en el pin del botón sleep.
         """
-        # Dejamos el parametro dato como None (por defecto), porque no se requiere enviar datos.
         logger.debug("callback sleep disparada")
-        self._send_event_with_retry(Event(EventType.TOGGLE_STATE))
+        self._send_event(Event(EventType.TOGGLE_STATE))
         
     def _callback_vol_up(self):
         """Manejador de evento para el botón de subir volumen.
@@ -81,7 +68,7 @@ class InputInterface:
         Se ejecuta cuando se detecta un flanco de bajada en el pin de volumen arriba.
         """
         logger.debug("callback vol_up disparada")
-        self._send_event_with_retry(Event(EventType.VOL_UP))
+        self._send_event(Event(EventType.VOL_UP))
 
     def _callback_vol_down(self):
         """Manejador de evento para el botón de bajar volumen.
@@ -89,7 +76,7 @@ class InputInterface:
         Se ejecuta cuando se detecta un flanco de bajada en el pin de volumen abajo.
         """
         logger.debug("callback vol_down disparada")
-        self._send_event_with_retry(Event(EventType.VOL_DOWN))
+        self._send_event(Event(EventType.VOL_DOWN))
 
     def cleanup(self):
         """Libera los recursos de los botones."""
