@@ -12,23 +12,37 @@ import logging
 logger = logging.getLogger(__name__)
 
 class EventHandler:
-    """Manejador de eventos que coordina la detección y las alertas.
+    """Coordina la detección de objetos y el envío de alertas mediante una cola de eventos.
 
-    Esta clase procesa una cola de eventos (detecciones, cambios de volumen, 
-    estados del sistema) y gestiona el historial de alertas para evitar 
-    notificaciones redundantes.
+    Actúa como núcleo de control del sistema: recibe eventos (detecciones de
+    objetos, cambios de volumen y alternancia de estado), filtra para
+    eliminar notificaciones de objetos redundantes y avisa al subsistema de salida por cola de comunicacion.
 
     Attributes:
-        detector (Detector): Componente encargado de la lógica de detección.
-        alert_controller (AlertController): Componente que gestiona las salidas de alerta.
+        _detector (Queue): Cola de comunicación hacia el proceso detector.
+        _alerts (Queue): Cola de comunicación hacia el controlador de alertas.
+        _state (bool): Estado operativo del sistema. ``True`` = activo,
+            ``False`` = inactivo.
+        _alert_history (set): Conjunto de objetos notificados en el intervalo
+            de tiempo actual, usado para suprimir alertas redundantes.
+        _repetition_threshold (int): Segundos que deben transcurrir antes de
+            limpiar el historial de alertas. Por defecto ``10``.
+        _last_time (float): Marca de tiempo de la última limpieza del
+            historial de alertas.
     """
 
     def __init__(self, detector_queue: Queue, alerts_queue: Queue):
-        """Inicializa el EventHandler con sus dependencias y estado inicial.
+        """Inicializa el EventHandler con las colas de comunicación necesarias.
 
         Args:
-            detector: Instancia del detector de objetos.
-            alert_controller: Instancia del controlador de alertas.
+            detector_queue: Cola ``multiprocessing.Queue`` conectada al proceso
+                de detección.
+            alerts_queue: Cola ``multiprocessing.Queue`` conectada al
+                controlador de alertas.
+
+        Raises:
+            TypeError: Si alguna de las colas es ``None`` o no es una instancia
+                de ``multiprocessing.Queue``.
         """
         logger.info("Inicializando manejador de evento")
 
@@ -48,17 +62,34 @@ class EventHandler:
         # Para control de alertas redundantes
         self._alert_history: set = set()
         self._repetition_threshold: int = 10 # cambiar en un futuro
-        self._last_time: int = 0
+        self._last_time: float = 0.0
         logger.info("Manejador de eventos inicializado")
 
     def toggle_state(self):
+        """Alterna el estado operativo del sistema entre activo e inactivo.
+
+        Cuando el estado pasa a ``False``, los eventos de detección y volumen
+        son ignorados. Los eventos ``TOGGLE_STATE`` se procesan siempre
+        independientemente del estado actual.
+        """
         logger.info("Cambiado de estado")
         self._state = not self._state
 
     def manage_event(self, event: Event):
-        """Extrae y procesa el siguiente evento de la cola.
-        """
+        """Distribuye un evento al método de procesamiento correspondiente.
 
+        Actúa como despachador principal: identifica el tipo del evento
+        recibido y delega su manejo a ``_event_toggle_state``,
+        ``_event_volume`` o ``_event_detection`` según corresponda.
+
+        Args:
+            event: Instancia de ``Event`` que contiene el tipo y los datos
+                asociados al evento a procesar.
+
+        Raises:
+            ValueError: Si ``event`` es ``None``.
+            TypeError: Si ``event`` no es una instancia de ``Event``.
+        """
         if event is None:
             logger.warning("Intento de procesamiento de un evento erroneo")
             raise ValueError("Parametro event no inicializado")
@@ -78,7 +109,19 @@ class EventHandler:
             self._event_detection(event.data)
         
     def _event_toggle_state(self, event: Event):
-        """Alterna el estado de actividad del detector, el controlador y el manejador."""
+        """Propaga un evento ``TOGGLE_STATE`` al detector y al controlador de alertas.
+
+        Alterna el estado interno del manejador y reenvía el evento a ambas
+        colas para que los procesos dependientes sincronicen su propio estado.
+
+        Args:
+            event: Instancia de ``Event`` de tipo ``TOGGLE_STATE``.
+
+        Note:
+            Si alguna cola está cerrada en el momento del envío, el evento se
+            descarta y se registra una advertencia en el log sin lanzar
+            excepción.
+        """
         self.toggle_state()
         try:    
             self._detector.put(event)
@@ -88,10 +131,17 @@ class EventHandler:
         logger.debug("Evento TOGGLE_STATE procesado")
 
     def _event_volume(self, event: Event):
-        """Gestiona el cambio de volumen en el controlador de alertas.
+        """Envía un evento de cambio de volumen al controlador de alertas.
+
+        Si el sistema está inactivo (``_state = False``), el evento se ignora
+        sin notificar ningún error.
 
         Args:
-            event_type: Tipo de evento de volumen (Subir/Bajar).
+            event: Instancia de ``Event`` de tipo ``VOL_UP`` o ``VOL_DOWN``.
+
+        Note:
+            Si la cola de alertas está cerrada, el evento se descarta y se
+            registra una advertencia en el log sin lanzar excepción.
         """
         if not(self._state):
             logger.debug("Estado inactivo: no procesamos el evento VOL")
@@ -104,10 +154,24 @@ class EventHandler:
         logger.debug("Evento cambiar volumen procesado")
 
     def _event_detection(self, objects: list):
-        """Procesa una lista de objetos detectados y notifica las alertas válidas.
+        """Filtra una lista de objetos detectados y encola las alertas válidas.
+
+        Para cada objeto de la lista aplica ``_discard_alert`` para descartar
+        detecciones redundantes. Los objetos que superan el filtro reciben una
+        puntuación de prioridad calculada con ``_calculate_scoring``, se
+        ordenan de mayor a menor prioridad y se encolan como un único evento
+        ``DETECTION`` hacia el controlador de alertas.
+
+        Si el sistema está inactivo (``_state = False``), el método retorna
+        inmediatamente sin procesar nada.
 
         Args:
-            objects: Lista de instancias de Object detectadas en un frame.
+            objects: Lista de instancias de ``Object`` detectadas en un frame.
+
+        Note:
+            Los objetos con atributos inválidos que provocan ``ValueError``
+            dentro de ``_discard_alert`` se descartan individualmente sin
+            interrumpir el procesamiento del resto de la lista.
         """
 
         if not(self._state):
@@ -125,32 +189,54 @@ class EventHandler:
                 logger.warning("Objeto invalido descartado")    
 
         object_list.sort()
-        event = Event(EventType.DETECTION, object_list)
-        try:
-            self._alerts.put(event)
-        except ValueError:
-            logger.warning("Evento DETECTION descartado: Cola cerrada")
+        if object_list:
+            event = Event(EventType.DETECTION, object_list)
+            try:
+                self._alerts.put(event)
+            except ValueError:
+                logger.warning("Evento DETECTION descartado: Cola cerrada")
         logger.debug("Evento DETECTION procesado")
             
     def _calculate_scoring(self, obj: Object) -> int:
-        """Calcula la prioridad de una detección basada en atributos específicos.
+        """Calcula la puntuación de prioridad de un objeto detectado.
 
-        Asigna una puntuación numérica (score) sumando pesos según la ubicación 
-        horizontal, la gravedad de la alerta y la proximidad del objeto detectado. 
-        Este valor se utiliza posteriormente para ordenar las alertas por relevancia.
+        Asigna un valor numérico sumando pesos parciales según tres atributos
+        del objeto: ubicación, gravedad de la alerta y proximidad.
+        La puntuación resultante se usa para ordenar las alertas de mayor a
+        menor relevancia antes de enviarlas al controlador.
 
         Args:
-            obj: Una instancia de la clase Object que contiene los atributos 
-                'direction', 'severity' y 'distance'.
+            obj: Instancia de ``Object`` con los atributos ``direction``,
+                ``severity`` y ``distance`` ya establecidos.
 
         Returns:
-            int: Valor total del scoring. El rango posible es [0, 10], donde 10 
-                representa la máxima prioridad.
+            Puntuación total en el rango ``[0, 10]``, donde ``10`` indica la
+            máxima prioridad. La tabla de pesos es:
 
-        Notas de pesos:
-            - Ubicación: center (+3), side (+1).
-            - Gravedad: grave (+3), medio (+2), leve (+1).
-            - Distancia: cerca (+4), media (+2), lejos (+0).
+            +--------------------+---------+--------+
+            | Atributo           | Valor   | Peso   |
+            +====================+=========+========+
+            | Ubicación          | center  | +3     |
+            +                    +---------+--------+
+            |                    | left    | +1     |
+            +                    +---------+--------+
+            |                    | right   | +1     |
+            +--------------------+---------+--------+
+            | Gravedad           | grave   | +3     |
+            +                    +---------+--------+
+            |                    | medio   | +2     |
+            +                    +---------+--------+
+            |                    | leve    | +1     |
+            +--------------------+---------+--------+
+            | Distancia          | cerca   | +4     |
+            +                    +---------+--------+
+            |                    | media   | +2     |
+            +                    +---------+--------+
+            |                    | lejos   | +0     |
+            +--------------------+---------+--------+
+
+        Raises:
+            ValueError: Si ``obj`` es ``None``.
         """
 
         if obj is None:
@@ -192,17 +278,25 @@ class EventHandler:
         return score    
         
     def _discard_alert(self, obj: Object) -> bool:
-        """Determina si una alerta debe ser descartada por redundancia.
+        """Determina si una alerta debe suprimirse por haber sido notificada recientemente.
 
-        Si ha pasado el tiempo umbral, el historial se limpia. De lo contrario,
-        se verifica si el objeto ya ha sido notificado recientemente.
+        Compara el tiempo transcurrido desde la última limpieza del historial
+        con ``_repetition_threshold``. Si el umbral se ha superado, limpia el
+        historial y registra el objeto como nuevo. De lo contrario, comprueba
+        si el objeto ya está en el historial para decidir si descartarlo.
 
         Args:
-            obj: El objeto detectado que se desea evaluar.
+            obj: Instancia de ``Object`` que se desea evaluar.
 
         Returns:
-            bool: True si la alerta debe ser descartada, False si es nueva.
+            ``True`` si la alerta debe suprimirse porque el objeto ya fue
+            notificado en el intervalo actual. ``False`` si la alerta es nueva
+            y debe procesarse.
+
+        Raises:
+            ValueError: Si ``obj`` es ``None``.
         """
+
         if obj is None:
             logger.warning("No se pudo realizar el descarte de un objeto")
             raise ValueError("Parametro obj no inicializado.")
