@@ -1,10 +1,8 @@
 import onnxruntime as ort
 import yaml
 import logging
-from multiprocessing import Queue
 
 from .object import Object
-from components.events import Event, EventType
 from .camera_wrapped import Camera, Camera_wrapped
 
 logger = logging.getLogger(__name__)
