@@ -25,14 +25,17 @@ class Detector:
         """Inicia el detector y la camara.
 
         """
-
+        logger.info("Inicializando sistema de inferencia")
+        
+        self.CONF_THRESHOLD = 0.5 # Umbral de confianza
         self._state: bool = True
         try:
             self._camera: Camera = Camera_wrapped() 
         except:
+            logger.critical("Error inicializar camara")
             raise RuntimeError("No se pudo inicializar la cámara") from e
-
-        self.CONF_THRESHOLD = 0.5 # Umbral de confianza
+        logger.info("Camara inicializada correctamente")
+        
         
         # Modelo YOLO26 exportado con cabezal uno a uno (end-to-end).
         # No requiere NMS en el postprocesamiento.
@@ -42,23 +45,26 @@ class Detector:
             self._input_name = self._session.get_inputs()[0].name
             self._output_name = self._session.get_outputs()[0].name
         except FileNotFoundError as e:
-            logger.critical(f"DETECTION: Modelo ONNX no encontrado: {e}", exc_info=True)
+            logger.critical(f"Modelo ONNX no encontrado: {e}", exc_info=True)
             raise
         except Exception as e:
-            logger.critical(f"DETECTION: Fallo al inicializar el modelo ONNX: {e}", exc_info=True)
+            logger.critical(f"Fallo al inicializar el modelo ONNX: {e}", exc_info=True)
             raise
-    
+        logger.info("Modelo de inferencia inicializado correctamente")
+
         # Leemos el archivo yaml que contiene los objetos con su class_id y el riesgo
         try:
             with open('severity.yaml','r') as f:
                 data = yaml.safe_load(f)
                 self._reference_list = data.get('objetos_mapeados', data)
         except FileNotFoundError:
-            logger.critical(f"DETECTION: No se encuentra la lista de objetos", exc_info=True)
+            logger.critical(f"No se encuentra la lista de objetos", exc_info=True)
             raise FileNotFoundError("No se encuentra la lista de objetos")
         except Exception as e:
-            logger.critical(f"DETECTION: Error inesperado", exc_info=True)
+            logger.critical(f"Error inesperado", exc_info=True)
             raise Exception("Error inesperado")
+        logger.info("Lista objetos cargada correctamente")
+        logger.info("Sistema de inferencia inicializado correctamente")
 
     def detection(self):
         """Ejecuta el ciclo principal de captura y reconocimiento de objetos.
@@ -68,22 +74,28 @@ class Detector:
         """
         if(self._state):
             input_data = self._camera.get_frame() # get_frame ya aplica preprocesamiento
-
+            logger.debug("frame obtenido")
+            
             # --- Inferencia ---
             outputs = self._session.run([self._output_name], {self._input_name: input_data})
+            logger.debug("Inferencia completada")
             if outputs is None or len(outputs) == 0: 
+                logger.debug("Tensor vacio")
                 return # Terminar por tensor vacio
             
             prediction = outputs[0] # shape: (1, 300, 6)
 
             if prediction is None or prediction.ndim < 2:
+                logger.debug("Tensor mal formado")
                 return # Terminar tensor mal formado
             
             # --- Postprocesamiento ---
             object_list = self._apply_filter(prediction[0])
+            logger.debug("Filtro aplicado y retorno de objetos")
             return object_list
 
     def toggle_state(self):
+        logger.info("Cambiando de estado")
         self._state = not self._state
 
     def _apply_filter(self, detections: list):
