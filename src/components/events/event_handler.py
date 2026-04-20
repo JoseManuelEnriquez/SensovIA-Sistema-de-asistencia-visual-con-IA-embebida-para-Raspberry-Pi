@@ -31,6 +31,15 @@ class EventHandler:
             alert_controller: Instancia del controlador de alertas.
         """
         logger.info("Inicializando manejador de evento")
+
+        if detector_queue is None or alerts_queue is None:
+            logger.error("Colas de comando no inicializadas")
+            raise TypeError("Error de inicializacion de las colas de comando")
+        
+        if not isinstance(detector_queue, Queue) or not isinstance(alerts_queue, Queue):
+            logger.error("Colas de comandos no son instancias de Queue")
+            raise TypeError("Las colas deben ser instancias de Queue")
+
         self._detector = detector_queue
         self._alerts = alerts_queue
 
@@ -49,29 +58,33 @@ class EventHandler:
     def manage_event(self, event: Event):
         """Extrae y procesa el siguiente evento de la cola.
         """
-        try:
-            logger.info(f"Procesando evento {event.type}")
-            if event.type == EventType.TOGGLE_STATE:
-                self._event_toggle_state(event)
-            
-            elif event.type == EventType.VOL_UP:
-                self._event_volume(event)
 
-            elif event.type == EventType.VOL_DOWN:
-                self._event_volume(event)
-            
-            elif event.type == EventType.DETECTION:
-                self._event_detection(event.data)
+        if event is None:
+            logger.warning("Intento de procesamiento de un evento erroneo")
+            raise ValueError("Parametro event no inicializado")
 
-        except (ValueError, TypeError, RuntimeError) as e:
-            logger.error(f"EVENT HANDLER: Fallo procesamiento de un evento, {e}", exc_info=True)
-            # Si da un error en un evento, lo descartamos no lo reintentamos
+        if not isinstance(event, Event):
+            logger.warning("Intento de procesamiento de una instancia diferente a Event")
+            raise TypeError("El parametro event no es una instancia de la clase Event")
+
+        logger.info(f"Procesando evento {event.type}")
+        if event.type == EventType.TOGGLE_STATE:
+            self._event_toggle_state(event)
+            
+        elif event.type == EventType.VOL_UP or event.type == EventType.VOL_DOWN:
+            self._event_volume(event)
+       
+        elif event.type == EventType.DETECTION:
+            self._event_detection(event.data)
         
     def _event_toggle_state(self, event: Event):
         """Alterna el estado de actividad del detector, el controlador y el manejador."""
         self.toggle_state()
-        self._detector.put(event)
-        self._alerts.put(event)
+        try:    
+            self._detector.put(event)
+            self._alerts.put(event)
+        except ValueError:
+            logger.warning("Evento TOGGLE_STATE descartado: Cola cerrada")
         logger.debug("Evento TOGGLE_STATE procesado")
 
     def _event_volume(self, event: Event):
@@ -81,12 +94,13 @@ class EventHandler:
             event_type: Tipo de evento de volumen (Subir/Bajar).
         """
         if not(self._state):
+            logger.debug("Estado inactivo: no procesamos el evento VOL")
             return
         
-        if not(isinstance(event, Event)):
-            raise TypeError("Error de tipo en el parametro event.")
-
-        self._alerts.put(event)
+        try:
+            self._alerts.put(event)
+        except ValueError:
+            logger.warning("Evento VOL descartado: Cola cerrada")
         logger.debug("Evento cambiar volumen procesado")
 
     def _event_detection(self, objects: list):
@@ -97,23 +111,27 @@ class EventHandler:
         """
 
         if not(self._state):
+            logger.debug("Estado inactivo: no procesamos el evento DETECTION")
             return
 
-        try:
-            object_list: list = []
-            logger.debug("Descartando alertas y calculando puntuaciones")
-            for obj in objects: 
+        logger.debug("Realizando criba de detecciones")
+        object_list: list = []
+        for obj in objects: 
+            try:    
                 if not(self._discard_alert(obj)):
                     obj.set_score(self._calculate_scoring(obj))
                     object_list.append(obj)
+            except ValueError:
+                logger.warning("Objeto invalido descartado")    
 
-            object_list.sort()
-            event = Event(EventType.DETECTION, object_list)
+        object_list.sort()
+        event = Event(EventType.DETECTION, object_list)
+        try:
             self._alerts.put(event)
-            logger.debug("Evento DETECTION procesado")
-        except ValueError as e:
-            raise RuntimeError(f"Error en el manejo de evento deteccion: {e}.") from e
-
+        except ValueError:
+            logger.warning("Evento DETECTION descartado: Cola cerrada")
+        logger.debug("Evento DETECTION procesado")
+            
     def _calculate_scoring(self, obj: Object) -> int:
         """Calcula la prioridad de una detección basada en atributos específicos.
 
@@ -136,7 +154,8 @@ class EventHandler:
         """
 
         if obj is None:
-            raise ValueError("Parametro objeto no inicializado.")
+            logger.warning("No se pudo realizar el calculo de puntuacion de un objeto")
+            raise ValueError("Parametro obj no inicializado.")
         
         score = 0
 
@@ -185,7 +204,8 @@ class EventHandler:
             bool: True si la alerta debe ser descartada, False si es nueva.
         """
         if obj is None:
-            raise ValueError("Parametro objeto no inicializado.")
+            logger.warning("No se pudo realizar el descarte de un objeto")
+            raise ValueError("Parametro obj no inicializado.")
         
         current_time = time.time()
         if current_time - self._last_time > self._repetition_threshold:
