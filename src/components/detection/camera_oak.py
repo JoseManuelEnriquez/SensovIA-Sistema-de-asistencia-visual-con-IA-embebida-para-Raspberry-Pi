@@ -1,34 +1,37 @@
 import depthai as dai
 import logging
+
 """
 CONTEXTO DEL SISTEMA DEPTHAI:
-DepthAI no es únicamente una librería, sino una forma de montar un "circuito" 
+DepthAI no es únicamente una librería, sino una forma de montar un "circuito"
 de hardware dentro de la cámara OAK. Elementos clave:
+  1. Pipeline : Colección de nodos y enlaces (definición del flujo de trabajo).
+  2. Nodos    : Funcionalidades específicas (sensores, redes neuronales, etc.).
+  3. Device   : Representación del hardware físico.
 
-1. Pipeline: Colección de nodos y enlaces (definición del flujo de trabajo).
-2. Nodos: Funcionalidades específicas (sensores, redes neuronales, etc.).
-3. Clase Device: Representación del hardware físico.
-
-En este script, utilizamos el nodo 'Camera' para producir mensajes 'ImgFrame',
-los cuales son extraídos mediante un 'request' de salida para su procesamiento.
+En este módulo se usa el nodo 'Camera' para producir mensajes 'ImgFrame',
+extraídos mediante una cola de salida para su procesamiento posterior.
 """
 
 logger = logging.getLogger(__name__)
 
 class Camera_oak:
-    """
-    Clase para gestionar la captura de imágenes de una cámara OAK utilizando la arquitectura de DepthAI.
-    
-    Esta clase abstrae la configuración del Pipeline, la creación de nodos y la gestión 
-    de colas de salida para obtener frames procesables por OpenCV.
+    """Gestiona la captura de imágenes de una cámara OAK con DepthAI.
+
+    Abstrae la configuración del Pipeline, la creación de nodos y la gestión
+    de la cola de salida para obtener frames compatibles con OpenCV.
+
+    Attributes:
+        _pipeline (dai.Pipeline): Pipeline de DepthAI con el nodo de cámara.
+        _videoQueue: Cola de salida de frames en formato BGR.
     """
 
     def __init__(self):
-        """
-        Inicializa el pipeline de DepthAI, configura el nodo de la cámara y arranca el dispositivo.
-        
+        """Inicializa el pipeline de DepthAI y arranca el dispositivo.
+
         Raises:
-            RuntimeError: Si no se encuentra el hardware o falla la carga del pipeline.
+            RuntimeError: Si no se detecta hardware OAK conectado.
+            Exception: Si falla cualquier paso de la configuración del pipeline.
         """
         try:
             # 1. Definir el Pipeline
@@ -40,20 +43,21 @@ class Camera_oak:
         
             # 3. Cargamos el pipeline en el dispositivo
             self._pipeline.start()
-        except Exception as e:
-            logger.error(f"CAMERA OAK: Error al inicializar camara, {e}", exc_info=True)
-            raise RuntimeError(f"No se pudo inicializar la cámara OAK: {e}") from e
+        except Exception:
+            logger.critical("Fallo al inicializar el pipeline de la cámara OAK")
+            raise
+        logger.info("Pipeline de la cámara OAK iniciado correctamente")
 
     def get_frame(self):
-        """
-        Recupera el último frame capturado por la cámara desde la cola de salida.
+        """Recupera el último frame disponible en la cola de salida.
 
         Returns:
-            numpy.ndarray: El frame en formato BGR (compatible con OpenCV) si está disponible.
-            None: Si no hay frames nuevos o el pipeline se ha detenido.
+            numpy.ndarray: Frame en formato BGR compatible con OpenCV,
+                o ``None`` si no hay frames nuevos o el pipeline se detuvo.
         """
 
         if not(self._pipeline.isRunning()):
+            logger.warning("Se solicitó un frame con el pipeline detenido")
             return None
         
         videoIn = self._videoQueue.tryGet()
@@ -64,12 +68,14 @@ class Camera_oak:
         return None
 
     def __del__(self):
+        """Libera los recursos del hardware al destruir la instancia.
+
+        Comprueba la existencia del pipeline antes de detenerlo para evitar
+        errores si ``__init__`` no completó su ejecución correctamente.
         """
-        Garantiza que el pipeline se detenga y se liberen los recursos del hardware 
-        al destruir la instancia de la clase.
-        """
-        if self._pipeline.isRunning():
+        if hasattr(self, '_pipeline') and self._pipeline.isRunning():
             self._pipeline.stop()
+            logger.info("Pipeline de la cámara OAK detenido correctamente")
 
 
     

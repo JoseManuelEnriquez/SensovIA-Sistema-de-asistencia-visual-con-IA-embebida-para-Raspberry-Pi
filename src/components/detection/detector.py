@@ -31,9 +31,9 @@ class Detector:
         self._state: bool = True
         try:
             self._camera: Camera = Camera_wrapped() 
-        except:
-            logger.critical("Error inicializar camara")
-            raise RuntimeError("No se pudo inicializar la cámara") from e
+        except Exception:
+            logger.critical("Error al inicializar la camara")
+            raise 
         logger.info("Camara inicializada correctamente")
         
         
@@ -44,25 +44,24 @@ class Detector:
             self._session = ort.InferenceSession("./src/components/detection/model/yolo26n.onnx")
             self._input_name = self._session.get_inputs()[0].name
             self._output_name = self._session.get_outputs()[0].name
-        except FileNotFoundError as e:
-            logger.critical(f"Modelo ONNX no encontrado: {e}", exc_info=True)
+        except FileNotFoundError:
+            logger.critical("Modelo ONNX no encontrado")
             raise
         except Exception as e:
-            logger.critical(f"Fallo al inicializar el modelo ONNX: {e}", exc_info=True)
+            logger.critical("Fallo al inicializar el modelo ONNX")
             raise
         logger.info("Modelo de inferencia inicializado correctamente")
 
         # Leemos el archivo yaml que contiene los objetos con su class_id y el riesgo
         try:
             with open('severity.yaml','r') as f:
-                data = yaml.safe_load(f)
-                self._reference_list = data.get('objetos_mapeados', data)
+                self._reference_list = yaml.safe_load(f).get('objetos_mapeados', {})
         except FileNotFoundError:
-            logger.critical(f"No se encuentra la lista de objetos", exc_info=True)
-            raise FileNotFoundError("No se encuentra la lista de objetos")
-        except Exception as e:
-            logger.critical(f"Error inesperado", exc_info=True)
-            raise Exception("Error inesperado")
+            logger.critical("No se encuentra la lista de objetos: severity.yaml")
+            raise
+        except Exception:
+            logger.critical("Error inesperado cargando severity.yaml")
+            raise
         logger.info("Lista objetos cargada correctamente")
         logger.info("Sistema de inferencia inicializado correctamente")
 
