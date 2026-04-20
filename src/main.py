@@ -2,62 +2,31 @@ import multiprocessing
 from multiprocessing import Queue
 from queue import Empty
 
+import logging
+import logging.handlers
+import os
+
 from components.detection import Detector
 from components.events import Event, EventHandler, EventType
 from components.output import AlertController
 from components.input import InputInterface
 
-def inference(cmd_queue: Queue, event_queue: Queue):
-    detector = Detector()
-    
-    while True:
-        try:
-            event: Event = cmd_queue.get_nowait()
-            if event.type == EventType.TOGGLE_STATE:
-                detector.toggle_state()
-        except Empty:
-            pass
-
-        data = detector.detection()
-        if data :
-            event_queue.put(Event(EventType.DETECTION, data))
-
-def handler(event_queue: Queue, cmd_detector: Queue, cmd_alerts: Queue):
-    event_handler = EventHandler(cmd_detector, cmd_alerts)
-
-    while True:
-        event = event_queue.get() # El get es bloqueante
-        event_handler.manage_event(event)
-
-def output(cmd_alerts: Queue):
-    alert_controller = AlertController()
-
-    while True:
-        event = cmd_alerts.get()
-        if event.type == EventType.TOGGLE_STATE:
-            alert_controller.toggle_state()
-        
-        elif event.type == EventType.VOL_UP:
-            alert_controller.change_vol(EventType.VOL_UP)
-
-        elif event.type == EventType.VOL_DOWN:
-            alert_controller.change_vol(EventType.VOL_DOWN)
-
-        elif event.type == EventType.DETECTION:
-            data = event.data 
-            alert_controller.notify_alerts(data)
-        
 def main():
-
-    event_queue = Queue()
-    cmd_detector = Queue()
-    cmd_alerts = Queue()
+    log_queue, listener = setup_logging()
+    configure_worker_logging(log_queue=log_queue)
+    
+    logger = logging.getLogger(__name__)
+    logger.info("Inicializando sistema...")
+    
+    event_queue: Queue = Queue()
+    cmd_detector: Queue = Queue()
+    cmd_alerts: Queue = Queue()
 
     input_interface = InputInterface(event_queue=event_queue)
 
-    inference_process = multiprocessing.Process(target=inference, args=(cmd_detector, event_queue,))
-    handler_process = multiprocessing.Process(target=handler, args=(event_queue, cmd_detector, cmd_alerts,))
-    output_process = multiprocessing.Process(target=output, args=(cmd_alerts,))
+    inference_process = multiprocessing.Process(target=inference, args=(cmd_detector, event_queue, log_queue,))
+    handler_process = multiprocessing.Process(target=handler, args=(event_queue, cmd_detector, cmd_alerts, log_queue,))
+    output_process = multiprocessing.Process(target=output, args=(cmd_alerts, log_queue,))
     
     inference_process.start()
     handler_process.start()
@@ -67,5 +36,92 @@ def main():
     handler_process.join()
     output_process.join()
 
+    listener.stop()
+
 if __name__ == "__main__":
     main()
+
+def setup_logging():
+    log_queue = multiprocessing.Queue()
+    
+    formatter = logging.Formatter(
+        "%(asctime)s [%(processName)s] %(name)s - %(levelname)s - %(message)s"
+    )
+    
+    # Consola
+    stream_handler = logging.StreamHandler()
+    stream_handler.setFormatter(formatter)
+    
+    # Fichero
+    file_handler = logging.handlers.RotatingFileHandler(
+        "app.log",
+        maxBytes=1 * 1024 * 1024,  # 1 MB por fichero
+        backupCount=3               # máximo 3 ficheros de backup
+        )
+    file_handler.setFormatter(formatter)
+
+    listener = logging.handlers.QueueListener(log_queue, stream_handler, file_handler)
+    listener.start()
+    return log_queue, listener
+
+def configure_worker_logging(log_queue):
+    root = logging.getLogger()
+    root.addHandler(logging.handlers.QueueHandler(log_queue))
+    root.setLevel(logging.DEBUG if os.getenv("DEBUG") else logging.ERROR)
+
+def inference(cmd_queue: Queue, event_queue: Queue, log_queue: Queue):
+    configure_worker_logging(log_queue)
+    logger = logging.getLogger(__name__)
+    
+    logger.info("Iniciando proceso inferencia")
+    detector = Detector()
+    while True:
+        try:
+            event: Event = cmd_queue.get_nowait()
+            if event.type == EventType.TOGGLE_STATE:
+                logger.debug("Evento TOGGLE_STATE recibido")
+                detector.toggle_state()
+        except Empty:
+            pass
+
+        data = detector.detection()
+        if data:
+            logger.debug("Evento DETECTION enviado")
+            event_queue.put(Event(EventType.DETECTION, data))
+
+def handler(event_queue: Queue, cmd_detector: Queue, cmd_alerts: Queue, log_queue: Queue):
+    configure_worker_logging(log_queue)
+    logger = logging.getLogger(__name__)
+    
+    logger.info("Iniciado proceso manejador de eventos")
+    event_handler = EventHandler(cmd_detector, cmd_alerts)
+    while True:
+        event = event_queue.get() # El get es bloqueante
+        logger.debug(f"Procesando evento {event.type}")
+        event_handler.manage_event(event)
+
+def output(cmd_alerts: Queue, log_queue: Queue):
+    configure_worker_logging(log_queue)
+    logger = logging.getLogger(__name__)
+    
+    logger.info("Iniciado proceso interfaz de salida")
+    alert_controller = AlertController()
+    while True:
+        event = cmd_alerts.get()
+        if event.type == EventType.TOGGLE_STATE:
+            logger.debug("Evento TOGGLE_STATE recibido")
+            alert_controller.toggle_state()
+        
+        elif event.type == EventType.VOL_UP:
+            logger.debug("Evento VOL_UP recibido")
+            alert_controller.change_vol(EventType.VOL_UP)
+
+        elif event.type == EventType.VOL_DOWN:
+            logger.debug("Evento VOL_DOWN recibido")
+            alert_controller.change_vol(EventType.VOL_DOWN)
+
+        elif event.type == EventType.DETECTION:
+            logger.debug("Evento DETECTION recibido")
+            data = event.data 
+            alert_controller.notify_alerts(data)
+        
