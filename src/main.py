@@ -54,7 +54,7 @@ def setup_logging():
     
     # Fichero
     file_handler = logging.handlers.RotatingFileHandler(
-        "app.log",
+        "./logs/app.log",
         maxBytes=1 * 1024 * 1024,  # 1 MB por fichero
         backupCount=3               # máximo 3 ficheros de backup
         )
