@@ -30,6 +30,7 @@ class EventHandler:
             detector: Instancia del detector de objetos.
             alert_controller: Instancia del controlador de alertas.
         """
+        logger.info("Inicializando manejador de evento")
         self._detector = detector_queue
         self._alerts = alerts_queue
 
@@ -39,14 +40,17 @@ class EventHandler:
         self._alert_history: set = set()
         self._repetition_threshold: int = 10 # cambiar en un futuro
         self._last_time: int = 0
-    
+        logger.info("Manejador de eventos inicializado")
+
     def toggle_state(self):
+        logger.info("Cambiado de estado")
         self._state = not self._state
 
     def manage_event(self, event: Event):
         """Extrae y procesa el siguiente evento de la cola.
         """
         try:
+            logger.info(f"Procesando evento {event.type}")
             if event.type == EventType.TOGGLE_STATE:
                 self._event_toggle_state(event)
             
@@ -68,6 +72,7 @@ class EventHandler:
         self.toggle_state()
         self._detector.put(event)
         self._alerts.put(event)
+        logger.debug("Evento TOGGLE_STATE procesado")
 
     def _event_volume(self, event: Event):
         """Gestiona el cambio de volumen en el controlador de alertas.
@@ -82,6 +87,7 @@ class EventHandler:
             raise TypeError("Error de tipo en el parametro event.")
 
         self._alerts.put(event)
+        logger.debug("Evento cambiar volumen procesado")
 
     def _event_detection(self, objects: list):
         """Procesa una lista de objetos detectados y notifica las alertas válidas.
@@ -95,6 +101,7 @@ class EventHandler:
 
         try:
             object_list: list = []
+            logger.debug("Descartando alertas y calculando puntuaciones")
             for obj in objects: 
                 if not(self._discard_alert(obj)):
                     obj.set_score(self._calculate_scoring(obj))
@@ -103,6 +110,7 @@ class EventHandler:
             object_list.sort()
             event = Event(EventType.DETECTION, object_list)
             self._alerts.put(event)
+            logger.debug("Evento DETECTION procesado")
         except ValueError as e:
             raise RuntimeError(f"Error en el manejo de evento deteccion: {e}.") from e
 
@@ -181,17 +189,17 @@ class EventHandler:
         
         current_time = time.time()
         if current_time - self._last_time > self._repetition_threshold:
+            logger.debug("Reiniciando historial de alertas")
             self._last_time = current_time
             self._alert_history.clear()
             self._alert_history.add(obj)
             return False
         else:
             if obj in self._alert_history:
+                logger.debug("Descartando objeto")
                 return True
             else:
                 self._alert_history.add(obj)
                 return False
             
-    
-
-
+            
