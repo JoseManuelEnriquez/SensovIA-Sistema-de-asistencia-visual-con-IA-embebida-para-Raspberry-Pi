@@ -27,6 +27,7 @@ class InputInterface:
             gestor: Instancia del controlador o gestor que procesará las acciones
                 derivadas de las pulsaciones.
         """
+        logger.info("Inicializando interfaz entrada")
         self._queue: Queue = event_queue
 
         try:
@@ -50,9 +51,12 @@ class InputInterface:
         except Exception as e:
             self.cleanup()
             raise RuntimeError(f"Error inesperado al inicializar InputInterface: {e}.") from e
-       
+        
+        logger.info("Interfaz entrada inicializada correctamente")
+
     def _send_event_with_retry(self, event: Event):
         try:
+            logger.debug(f"Enviando evento {event.type}")
             self._queue.put(event)
         except ValueError as e:
             logger.error(f"INTERFACE: Fallo al enviar evento {event.type}, reintentando: {e}", exc_info=True)
@@ -68,6 +72,7 @@ class InputInterface:
         Se ejecuta cuando se detecta un flanco de bajada en el pin del botón sleep.
         """
         # Dejamos el parametro dato como None (por defecto), porque no se requiere enviar datos.
+        logger.debug("callback sleep disparada")
         self._send_event_with_retry(Event(EventType.TOGGLE_STATE))
         
     def _callback_vol_up(self):
@@ -75,6 +80,7 @@ class InputInterface:
         
         Se ejecuta cuando se detecta un flanco de bajada en el pin de volumen arriba.
         """
+        logger.debug("callback vol_up disparada")
         self._send_event_with_retry(Event(EventType.VOL_UP))
 
     def _callback_vol_down(self):
@@ -82,9 +88,11 @@ class InputInterface:
         
         Se ejecuta cuando se detecta un flanco de bajada en el pin de volumen abajo.
         """
+        logger.debug("callback vol_down disparada")
         self._send_event_with_retry(Event(EventType.VOL_DOWN))
 
     def cleanup(self):
         """Libera los recursos de los botones."""
+        logger.info("Liberando pines GPIO")
         GPIO.cleanup()
 
