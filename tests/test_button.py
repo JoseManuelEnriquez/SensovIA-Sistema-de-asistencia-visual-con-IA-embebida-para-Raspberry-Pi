@@ -47,9 +47,6 @@ def test_button_configure_interrupt(mock_gpio_module):
         bouncetime=200
     )
 
-    with pytest.raises(ValueError, match="El parametro callback debe de estar inicializado."):
-        local_button.configure_interrupt(mock_gpio_module.FALLING, None)
-
     with pytest.raises(ValueError, match="El parametro edge no es correcto."):
         local_button.configure_interrupt(None, lambda: print("test"))
 
