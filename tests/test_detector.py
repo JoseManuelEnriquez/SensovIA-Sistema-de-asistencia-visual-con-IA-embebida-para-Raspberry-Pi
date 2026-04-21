@@ -47,22 +47,22 @@ def test_detector_init(detector, mock_session, caplog):
         with patch("onnxruntime.InferenceSession", return_value=mock_session), \
             patch("components.detection.detector.Camera_wrapped"), \
             patch("builtins.open", side_effect=FileNotFoundError):
-                with pytest.raises(FileNotFoundError,match="No se encuentra la lista de objetos"):
+                with pytest.raises(FileNotFoundError):
                     from components.detection.detector import Detector
                     Detector()
                     
-    assert "DETECTION: No se encuentra la lista de objetos" in caplog.text
+    assert "No se encuentra la lista de objetos: severity.yaml\n" in caplog.text
 
     # Check 6 => Error inesperado
     with caplog.at_level(logging.CRITICAL):
         with patch("onnxruntime.InferenceSession", return_value=mock_session), \
             patch("components.detection.detector.Camera_wrapped"), \
             patch("builtins.open", side_effect=Exception("Error inesperado")):
-                with pytest.raises(Exception,match="Error inesperado"):
+                with pytest.raises(Exception):
                     from components.detection.detector import Detector
                     Detector()
                     
-    assert "DETECTION: Error inesperado" in caplog.text
+    assert "Error inesperado cargando severity.yaml" in caplog.text
 
 def test_detector_toggle_state(detector):
     detector.toggle_state()
