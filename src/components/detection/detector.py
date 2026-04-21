@@ -76,17 +76,22 @@ class Detector:
             logger.debug("frame obtenido")
             
             # --- Inferencia ---
-            outputs = self._session.run([self._output_name], {self._input_name: input_data})
-            logger.debug("Inferencia completada")
+            try:
+                outputs = self._session.run([self._output_name], {self._input_name: input_data})
+                logger.debug("Inferencia completada")
+            except Exception:
+                logger.error("Fallo en la inferencia ONNX")
+                raise
+
             if outputs is None or len(outputs) == 0: 
                 logger.debug("Tensor vacio")
-                return # Terminar por tensor vacio
+                return None# Terminar por tensor vacio
             
             prediction = outputs[0] # shape: (1, 300, 6)
 
             if prediction is None or prediction.ndim < 2:
                 logger.debug("Tensor mal formado")
-                return # Terminar tensor mal formado
+                return None# Terminar tensor mal formado
             
             # --- Postprocesamiento ---
             object_list = self._apply_filter(prediction[0])
