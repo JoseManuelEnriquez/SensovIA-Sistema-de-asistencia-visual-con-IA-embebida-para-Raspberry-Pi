@@ -4,7 +4,8 @@ from components.output import AlertController
 from components.detection import Detector
 from components.detection import Object
 
-from multiprocessing import Queue
+import multiprocessing 
+import multiprocessing.queues 
 from queue import Empty
 import time
 import logging
@@ -31,7 +32,7 @@ class EventHandler:
             historial de alertas.
     """
 
-    def __init__(self, detector_queue: Queue, alerts_queue: Queue):
+    def __init__(self, detector_queue, alerts_queue):
         """Inicializa el EventHandler con las colas de comunicación necesarias.
 
         Args:
@@ -50,7 +51,7 @@ class EventHandler:
             logger.error("Colas de comando no inicializadas")
             raise TypeError("Error de inicializacion de las colas de comando")
         
-        if not isinstance(detector_queue, Queue) or not isinstance(alerts_queue, Queue):
+        if not isinstance(detector_queue, multiprocessing.queues.Queue) or not isinstance(alerts_queue, multiprocessing.queues.Queue):
             logger.error("Colas de comandos no son instancias de Queue")
             raise TypeError("Las colas deben ser instancias de Queue")
 

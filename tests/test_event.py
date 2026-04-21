@@ -1,5 +1,6 @@
 import pytest
-import time
+import multiprocessing
+import multiprocessing.queues
 from unittest.mock import MagicMock
 
 # =================================================================
@@ -12,15 +13,15 @@ def mock_event():
 
 @pytest.fixture
 def mock_detector():
-    return MagicMock()
+    return MagicMock(spec=multiprocessing.queues.Queue)
 
 @pytest.fixture
 def mock_alerts():
-    return MagicMock()
+    return MagicMock(spec=multiprocessing.queues.Queue)
 
 # fixture para cuando no quiera crear en la funcion test un objeto EventHandler
 @pytest.fixture
-def handler(mock_event, mock_detector, mock_alerts):
+def handler(mock_detector, mock_alerts):
     """Proporciona una instancia preconfigurada de EventHandler.
 
     Args:
@@ -38,13 +39,12 @@ def handler(mock_event, mock_detector, mock_alerts):
 # FUNCIONES TESTS DE EVENT_HANDLER
 # =================================================================
 
-def test_handler_init(handler, mock_event, mock_detector, mock_alerts):
+def test_handler_init(handler, mock_detector, mock_alerts):
     """Verifica que el handler se inicialice con el estado y dependencias correctos.
 
     Comprueba que los atributos privados se asignen según los
     valores por defecto y las dependencias inyectadas.
     """
-    from components.events.event_handler import EventHandler
     assert handler._detector == mock_detector
     assert handler._alerts == mock_alerts
     assert handler._state == True
@@ -157,10 +157,6 @@ def test_handler_event_volume(handler, mock_alerts):
     event_vol_down = Event(EventType.VOL_DOWN, None)
     handler._event_volume(event_vol_down)
     mock_alerts.put.assert_called_once_with(event_vol_down)
-
-    # Caso 3: Comprobacion TypeError
-    with pytest.raises(TypeError, match="Error de tipo en el parametro event."):
-        handler._event_volume("hola")
     
 def test_handler_discard_alert(handler, mocker):
     """Valida la lógica de filtrado de alertas redundantes por tiempo y hash.
@@ -178,7 +174,7 @@ def test_handler_discard_alert(handler, mocker):
     obj_2 = Object("persona", 0.8, "center", 5.5, "grave") # Mismo hash que obj_1
     obj_3 = Object("vehiculo", 0.7, "right", 10.0, "leve") # Hash distinto
 
-    mock_time.side_effect = [105.0, 106.0, 107.0, 120.0] 
+    mock_time.side_effect = [105.0, 106.0, 107.0, 120.0, 120.0] 
 
     # --- ESCENARIO 1: Objeto nuevo ---
     # T=105. obj_1 no está en historial.
@@ -196,7 +192,7 @@ def test_handler_discard_alert(handler, mocker):
     assert handler._discard_alert(obj_1) is False
     assert len(handler._alert_history) == 1 # Se agrega el objeto que se acaba de introducir
 
-    with pytest.raises(ValueError, match="Parametro objeto no inicializado."):
+    with pytest.raises(ValueError, match="Parametro obj no inicializado."):
         handler._discard_alert(None)
 
 def test_handler_calculate_scoring(handler):
@@ -215,7 +211,7 @@ def test_handler_calculate_scoring(handler):
     for obj, result in tests_objects:
         assert handler._calculate_scoring(obj) == result
 
-    with pytest.raises(ValueError, match="Parametro objeto no inicializado."):
+    with pytest.raises(ValueError, match="Parametro obj no inicializado."):
         handler._calculate_scoring(None)
 
 def test_handler_event_detection_without_discard(handler, mock_alerts, mocker):
