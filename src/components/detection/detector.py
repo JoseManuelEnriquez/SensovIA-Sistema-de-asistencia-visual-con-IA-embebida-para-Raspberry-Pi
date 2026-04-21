@@ -80,7 +80,7 @@ class Detector:
                 outputs = self._session.run([self._output_name], {self._input_name: input_data})
                 logger.debug("Inferencia completada")
             except Exception:
-                logger.error("Fallo en la inferencia ONNX")
+                logger.warning("Inferencia ONNX fallida, se omite el frame")
                 raise
 
             if outputs is None or len(outputs) == 0: 

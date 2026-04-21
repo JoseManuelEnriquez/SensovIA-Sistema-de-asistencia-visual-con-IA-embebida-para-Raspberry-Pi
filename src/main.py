@@ -5,6 +5,7 @@ from queue import Empty
 import logging
 import logging.handlers
 import os
+import sys
 
 from components.detection import Detector
 from components.events import Event, EventHandler, EventType
@@ -67,14 +68,18 @@ def setup_logging():
 def configure_worker_logging(log_queue):
     root = logging.getLogger()
     root.addHandler(logging.handlers.QueueHandler(log_queue))
-    root.setLevel(logging.DEBUG if os.getenv("DEBUG") else logging.ERROR)
+    root.setLevel(logging.DEBUG if os.getenv("DEBUG") else logging.INFO)
 
 def inference(cmd_queue: Queue, event_queue: Queue, log_queue: Queue):
     configure_worker_logging(log_queue)
     logger = logging.getLogger(__name__)
     
     logger.info("Iniciando proceso inferencia")
-    detector = Detector()
+    try:
+        detector = Detector()
+    except Exception:
+        logger.critical("Fallo al inicializar el detector, terminando proceso")
+        sys.exit(1)
     while True:
         try:
             event: Event = cmd_queue.get_nowait()
@@ -84,7 +89,12 @@ def inference(cmd_queue: Queue, event_queue: Queue, log_queue: Queue):
         except Empty:
             pass
 
-        data = detector.detection()
+        data = None
+        try:  
+            data = detector.detection()
+            logger.debug("Deteccion realizada correctamente")
+        except Exception:
+            continue # Descartamos el frame. Detector loguea el warning
         if data:
             logger.debug("Evento DETECTION enviado")
             event_queue.put(Event(EventType.DETECTION, data))
@@ -94,11 +104,24 @@ def handler(event_queue: Queue, cmd_detector: Queue, cmd_alerts: Queue, log_queu
     logger = logging.getLogger(__name__)
     
     logger.info("Iniciado proceso manejador de eventos")
-    event_handler = EventHandler(cmd_detector, cmd_alerts)
+    try:
+        event_handler = EventHandler(cmd_detector, cmd_alerts)
+    except TypeError:
+        logger.critical("Fallo inicializacion del manejador de evento, terminando proceso")
+        sys.exit(1)
     while True:
-        event = event_queue.get() # El get es bloqueante
+        try:    
+            event = event_queue.get() # El get es bloqueante
+        except ValueError:
+            logger.warning("No se puede procesar evento de la cola: Cola cerrada")
+            sys.exit(1) 
+
         logger.debug(f"Procesando evento {event.type}")
-        event_handler.manage_event(event)
+        
+        try:
+            event_handler.manage_event(event)
+        except (ValueError, TypeError):
+            continue # Descartamos el evento
 
 def output(cmd_alerts: Queue, log_queue: Queue):
     configure_worker_logging(log_queue)
