@@ -1,13 +1,21 @@
-import onnxruntime as ort
+import depthai as dai
 import yaml
 import logging
-
+from abc import ABC, abstractmethod
 from .object import Object
-from .camera_wrapped import Camera, Camera_wrapped
 
 logger = logging.getLogger(__name__)
 
-class Detector:
+class IDetector(ABC):
+    @abstractmethod
+    def detection(self) -> list:
+        pass
+
+    @abstractmethod
+    def toggle_state(self):
+        pass
+
+class DetectorCameraOak(IDetector):
     """Controlador principal para la detección y filtrado de objetos.
 
     Esta clase coordina el flujo entre la captura de frames, el análisis 
@@ -25,32 +33,31 @@ class Detector:
         """Inicia el detector y la camara.
 
         """
-        logger.info("Inicializando sistema de inferencia")
+        logger.info("Inicializando sistema de inferencia...")
         
-        self.CONF_THRESHOLD = 0.5 # Umbral de confianza
+        self.CONF_THRESHOLD = 0.7 # Umbral de confianza
         self._state: bool = True
+        self._pipeline = dai.Pipeline()
+        
+        """
+        EXPLICACION DE PIPELINE
+        El nodo camera representa la camara central (RGB) que captara los frames
+        El nodo stereo representa las camaras laterales usadas para calcular distancias
+        El nodo detectionNetwork es un nodo Spatial para que devuelva las coordenadas en 3D para calcular distancias
+        """
         try:
-            self._camera: Camera = Camera_wrapped() 
+            self._cameraNode = self._pipeline.create(dai.node.Camera).build() # Camara RGB (central) que capta frames
+            self._stereo = self._pipeline.create(dai.node.StereoDepth).build() # Las camaras laterales para calcular distancias
+            self._detectionNetwork = self._pipeline.create(dai.node.SpatialDetectionNetwork).build(
+                self._cameraNode, 
+                self._stereo,
+                dai.NNModelDescription("model/yolo26n.blob")
+            )
+            self._qDet = self._detectionNetwork.out.createOutputQueue() 
         except Exception:
-            logger.critical("Error al inicializar la camara")
-            raise 
-        logger.info("Camara inicializada correctamente")
-        
-        
-        # Modelo YOLO26 exportado con cabezal uno a uno (end-to-end).
-        # No requiere NMS en el postprocesamiento.
-        # Shape de salida: (1, 300, 6) → [x1, y1, x2, y2, class_id, confidence]
-        try:
-            self._session = ort.InferenceSession("./src/components/detection/model/yolo26n.onnx")
-            self._input_name = self._session.get_inputs()[0].name
-            self._output_name = self._session.get_outputs()[0].name
-        except FileNotFoundError:
-            logger.critical("Modelo ONNX no encontrado")
+            logger.critical("Error en la creacion del pipeline")
             raise
-        except Exception as e:
-            logger.critical("Fallo al inicializar el modelo ONNX")
-            raise
-        logger.info("Modelo de inferencia inicializado correctamente")
+        logger.info("Creacion del pipeline correctamente")
 
         # Leemos el archivo yaml que contiene los objetos con su class_id y el riesgo
         try:
@@ -62,7 +69,11 @@ class Detector:
         except Exception:
             logger.critical("Error inesperado cargando severity.yaml")
             raise
-        logger.info("Lista objetos cargada correctamente")
+
+        logger.info("Lista de objetos cargada correctamente")
+
+        self._pipeline.start() # Podemos iniciar pipeline sin riesgo
+        logger.info("Iniciamos pipeline en camara oak")
         logger.info("Sistema de inferencia inicializado correctamente")
 
     def detection(self):
@@ -71,32 +82,21 @@ class Detector:
         Coordina la obtención del frame, el paso por el modelo de IA y la 
         posterior generación de eventos si se cumplen los criterios.
         """
-        if(self._state):
-            input_data = self._camera.get_frame() # get_frame ya aplica preprocesamiento
-            logger.debug("frame obtenido")
-            
-            # --- Inferencia ---
-            try:
-                outputs = self._session.run([self._output_name], {self._input_name: input_data})
-                logger.debug("Inferencia completada")
-            except Exception:
-                logger.warning("Inferencia ONNX fallida, se omite el frame")
-                raise
+        
+        if not self._state:
+            return None
+        
+        try:
+            inDet: dai.ImgDetections = self._qDet.get() # Devuelve dai.ImgDetections, que contiene las detecciones
+            logger.debug("deteccion realizada")
+        except Exception:
+            logger.warning("No se ha podido realizar una deteccion")
+            return None
 
-            if outputs is None or len(outputs) == 0: 
-                logger.debug("Tensor vacio")
-                return None# Terminar por tensor vacio
-            
-            prediction = outputs[0] # shape: (1, 300, 6)
-
-            if prediction is None or prediction.ndim < 2:
-                logger.debug("Tensor mal formado")
-                return None# Terminar tensor mal formado
-            
-            # --- Postprocesamiento ---
-            object_list = self._apply_filter(prediction[0])
-            logger.debug("Filtro aplicado y retorno de objetos")
-            return object_list
+        # --- Postprocesamiento ---
+        object_list = self._apply_filter(inDet.detections) # Aqui si pasamos la lista de detecciones
+        logger.debug("Filtro aplicado y retorno de objetos detectados")
+        return object_list
 
     def toggle_state(self):
         logger.info("Cambiando de estado")
@@ -104,7 +104,7 @@ class Detector:
 
     def _apply_filter(self, detections: list):
         """Filtra la lista de objetos detectados según criterios de relevancia.
-
+            
         Args:
             object_list: Lista de objetos crudos detectados por el modelo.
 
@@ -113,45 +113,54 @@ class Detector:
         """
         object_list = []
         for det in detections:
-            x1, y1, x2, y2 = det[:4]
-            class_id = int(det[4])
-            confidence = float(det[5])
-            
-            cx = (x1 + x2) / 2
-            cy = (y1 + y2) / 2
-            w = x2 - x1
-            h = y2 - y1
+            """
+            det es un objeto que contiene los siguientes atributos:
+            label => indice de la clase
+            confidence => confianza de la deteccion (0-1)
 
-            if confidence < self.CONF_THRESHOLD: # Si no supera un umbral, no lo contamos
+            xmin => borde izquierdo 
+            xman => borde derecho
+            ymin => borde superior
+            ymax => borde inferior
+
+            spatialCoordinates.x => Desplazamiento lateral respecto a la camara (mm)
+            spatialCoordinates.y => Desplazamiento vertical respecto a la camara (mm)
+            spatialCoordinates.z => Distancia frontal al objeto (mm)
+            """
+
+            if det.confidence < self.CONF_THRESHOLD: # Si no supera un umbral, no lo contamos
                 continue
             
-            if class_id >= len(self._reference_list):
+            if det.label not in self._reference_list:
                 continue
 
             obj = Object(
-                category= self._reference_list[class_id]['nombre'],
-                confidence=confidence,
-                direction= self._get_direction(cx),
-                distance= self._get_distance(w, h), 
-                severity= self._reference_list[class_id]['riesgo']
+                category=self._reference_list[det.label]['nombre'],
+                confidence=det.confidence,
+                direction=self._get_direction(det.xmin, det.xmax),
+                distance=det.spatialCoordinates.z / 1000, # spatialCoordinates.z esta en mm
+                severity=self._reference_list[det.label]['riesgo']
             )
             object_list.append(obj)    
 
         return object_list
 
-    def _get_direction(self, cx) -> str:
+    def _get_direction(self, xmin, xmax) -> str:
+        """
+        xmin y xmax deben ser valores entre 0-1 porque representa un porcentaje. De esta forma se puede
+        calcular el numero de pixeles segun la resolucion de la imagen. Si mi imagen es 640x640,
+        xmin = 0.35 => 0.35 * 640 = 224px desde la izquierda
+        xmax = 0.65 => 0.65 * 640 = 416px desde la derecha 
+        Si buscamos el punto medio podemos adivinar en que zona esta el objeto. 
+        De esta forma nos queda que:
+        0.0        0.33       0.66       1.0
+        |----------|----------|----------|
+        | izquierda|  centro  |  derecha |
+        """
+        cx = (xmin + xmax) / 2 # buscamos punto medio
         if cx < 0.33:
             return 'left'
         elif  cx > 0.66:
             return 'right'
         else:
             return 'center'
-        
-    def _get_distance(self, w, h):
-        area = w * h
-        if area > 0.3:
-            return "muy cerca"
-        elif area > 0.1:
-            return "media distancia"
-        else:
-            return "lejos"
