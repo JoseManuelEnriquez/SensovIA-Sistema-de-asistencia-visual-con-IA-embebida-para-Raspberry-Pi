@@ -46,13 +46,26 @@ class DetectorCameraOak(IDetector):
         El nodo detectionNetwork es un nodo Spatial para que devuelva las coordenadas en 3D para calcular distancias
         """
         try:
-            self._cameraNode = self._pipeline.create(dai.node.Camera).build() # Camara RGB (central) que capta frames
-            self._stereo = self._pipeline.create(dai.node.StereoDepth).build() # Las camaras laterales para calcular distancias
+            # Creacion nodo camara central
+            self._cameraNode = self._pipeline.create(dai.node.Camera).build() 
+            
+            # Creacion nodo camaras laterales
+            self._monoLeft = self._pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_B)
+            self._monoRight = self._pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_C)
+            
+            self._stereo = self._pipeline.create(dai.node.StereoDepth) # Las camaras laterales para calcular distancias
+            
+            # Linkeamos con el nodo stereo para calcular distancias
+            self._monoLeftOut  = self._monoLeft.requestFullResolutionOutput()
+            self._monoRightOut = self._monoRight.requestFullResolutionOutput()
+            self._monoLeftOut.link(self._stereo.left)
+            self._monoRightOut.link(self._stereo.right)
+
             self._detectionNetwork = self._pipeline.create(dai.node.SpatialDetectionNetwork).build(
                 self._cameraNode, 
                 self._stereo,
-                dai.NNModelDescription("model/yolo26n.blob")
             )
+            self._detectionNetwork.setModelPath("model/yolo26n.superblob")
             self._qDet = self._detectionNetwork.out.createOutputQueue() 
         except Exception:
             logger.critical("Error en la creacion del pipeline")
