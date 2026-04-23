@@ -6,5 +6,5 @@ model.export(
     imgsz=640,
     half=True,      # FP16
     simplify=True,
-    opset=17,
+    opset=12,
 )
