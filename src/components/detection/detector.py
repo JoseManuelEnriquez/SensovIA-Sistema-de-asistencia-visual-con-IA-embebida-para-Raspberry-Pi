@@ -204,3 +204,13 @@ class DetectorCameraOak(IDetector):
             return "right"
         else:
             return "center"
+        
+    def __del__(self):
+        """Libera los recursos del hardware al destruir la instancia.
+
+        Comprueba la existencia del pipeline antes de detenerlo para evitar
+        errores si ``__init__`` no completó su ejecución correctamente.
+        """
+        if hasattr(self, '_pipeline') and self._pipeline.isRunning():
+            self._pipeline.stop()
+            logger.info("Pipeline de la cámara OAK detenido correctamente")
