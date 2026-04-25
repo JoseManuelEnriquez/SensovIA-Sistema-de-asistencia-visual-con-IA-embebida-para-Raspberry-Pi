@@ -1,93 +1,95 @@
 import pytest
 
+from components.input import InputInterface
+from components.events import EventType
+
 # =================================================================
 # FIXTURES
 # =================================================================
 
 @pytest.fixture
 def mock_handler(mocker):
-    handler = mocker.MagicMock() # No hace falta que sea un mock de EventHandler
-    return handler
+    """Cola de eventos mockeada."""
+    return mocker.MagicMock()
 
 @pytest.fixture
 def mock_button_class(mocker):
-    """
-    Este fixture intercepta la clase Button ANTES de que la 
-    interfaz la use.
-    """
+    """Intercepta la clase Button antes de que InputInterface la instancie."""
     return mocker.patch("components.input.input_interface.Button", autospec=True)
 
+@pytest.fixture
+def interface(mock_button_class, mock_handler):
+    """Instancia InputInterface con Button y cola mockeados."""
+    return InputInterface(mock_handler)
+
+
 # =================================================================
-# TESTS: INPUT_INTERFACE
+# TEST __init__
 # =================================================================
 
-'''
-NOTA!!: Los botones instanciados por el constructor de InputInterface son realmente
-mockers, concretamente, el fixture mock_button_class. Nos permitira ver si se han llamado
-a las funciones necesarias y sus argumentos.
-'''
+class TestInit:
 
-def test_interface_init(mock_button_class, mock_handler):
-    """Verifica que la interfaz configure los botones correctamente."""
-    
-    from components.input import InputInterface
+    def test_instancia_tres_botones(self, interface, mock_button_class):
+        assert mock_button_class.call_count == 3
 
-    interface = InputInterface(mock_handler)
+    def test_pines_correctos(self, interface, mock_button_class):
+        calls = mock_button_class.call_args_list
+        assert calls[0].kwargs['pin_gpio'] == 17  # sleep
+        assert calls[1].kwargs['pin_gpio'] == 27  # vol up
+        assert calls[2].kwargs['pin_gpio'] == 22  # vol down
 
-    # Comprueba que se han instanciado 3 botones
-    assert mock_button_class.call_count == 3 
+    def test_tiempos_correctos(self, interface, mock_button_class):
+        calls = mock_button_class.call_args_list
+        assert calls[0].kwargs['time'] == 2  # sleep requiere pulsacion larga
+        assert calls[1].kwargs['time'] == 0  # vol up instantaneo
+        assert calls[2].kwargs['time'] == 0  # vol down instantaneo
 
-    # Obtenemos la lista de todas las llamadas al constructor de Button
-    creation_calls = mock_button_class.call_args_list
+    def test_configura_tres_interrupciones(self, interface, mock_button_class):
+        instance = mock_button_class.return_value
+        assert instance.configure_interrupt.call_count == 3
 
-    # Verificamos los pines en el orden en que se instancian en el __init__
-    assert creation_calls[0].kwargs['pin_gpio'] == 17  # Sleep
-    assert creation_calls[1].kwargs['pin_gpio'] == 27  # Vol Up
-    assert creation_calls[2].kwargs['pin_gpio'] == 22  # Vol Down
+    def test_callbacks_mapeados_correctamente(self, interface, mock_button_class):
+        instance = mock_button_class.return_value
+        calls = instance.configure_interrupt.call_args_list
 
-    assert creation_calls[0].kwargs['time'] == 2  # Sleep tiene 2 segundos
-    assert creation_calls[1].kwargs['time'] == 0  # Vol Up tiene 0
-    assert creation_calls[2].kwargs['time'] == 0  # Vol Down tiene 0
-
-    # Comprobamos que se han llamado 3 veces a configure_interrupt
-    instance_button = mock_button_class.return_value 
-    assert instance_button.configure_interrupt.call_count == 3
-
-    # Verificamos que se pasaron los callbacks correctos a configure_interrupt
-    interrupt_calls = instance_button.configure_interrupt.call_args_list
-
-    # Comprobamos que se mapean bien todas las funciones segun el boton
-    callback_map = [
-        interface._callback_sleep,
-        interface._callback_vol_up,
-        interface._callback_vol_down,
-    ]
-
-    for i, expected_func in enumerate(callback_map):
-        actual_callback = interrupt_calls[i].args[1]
-        assert actual_callback == expected_func
+        expected_callbacks = [
+            interface._callback_sleep,
+            interface._callback_vol_up,
+            interface._callback_vol_down,
+        ]
+        for i, expected in enumerate(expected_callbacks):
+            actual = calls[i].args[1]
+            assert actual == expected
 
 
-def test_interface_callbacks_logic(mock_handler, mock_button_class):
-    """Verifica la cadena completa: Callback -> Handler -> Evento Correcto."""
-    
-    from components.input import InputInterface
-    from components.events import EventType
-    
-    interface = InputInterface(mock_handler)
-    
-    # Diccionario para mapear el método privado con el resultado esperado
-    tests = [
-        (interface._callback_sleep, EventType.TOGGLE_STATE),
-        (interface._callback_vol_up, EventType.VOL_UP),
-        (interface._callback_vol_down, EventType.VOL_DOWN),
-    ]
+# =================================================================
+# TEST callbacks — cadena completa callback → cola → evento correcto
+# =================================================================
 
-    for callback, expected_type in tests:
-        mock_handler.put.reset_mock() # Limpiamos para cada iteración
-        callback()
-        
-        assert mock_handler.put.call_count == 1 # Se ha llamado una vez
+class TestCallbacks:
 
-        event = mock_handler.put.call_args.args[0] # Tipo de evento
-        assert event.type == expected_type
+    def test_callback_sleep_envia_toggle_state(self, interface, mock_handler):
+        mock_handler.put.reset_mock()
+        interface._callback_sleep()
+        assert mock_handler.put.call_count == 1
+        event = mock_handler.put.call_args.args[0]
+        assert event.type == EventType.TOGGLE_STATE
+
+    def test_callback_vol_up_envia_vol_up(self, interface, mock_handler):
+        mock_handler.put.reset_mock()
+        interface._callback_vol_up()
+        assert mock_handler.put.call_count == 1
+        event = mock_handler.put.call_args.args[0]
+        assert event.type == EventType.VOL_UP
+
+    def test_callback_vol_down_envia_vol_down(self, interface, mock_handler):
+        mock_handler.put.reset_mock()
+        interface._callback_vol_down()
+        assert mock_handler.put.call_count == 1
+        event = mock_handler.put.call_args.args[0]
+        assert event.type == EventType.VOL_DOWN
+
+    def test_cola_cerrada_no_propaga_excepcion(self, interface, mock_handler):
+        """Si la cola está cerrada, el evento se descarta sin lanzar excepcion."""
+        mock_handler.put.side_effect = ValueError("Cola cerrada")
+        interface._callback_sleep()  # no debe lanzar
