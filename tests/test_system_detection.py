@@ -13,6 +13,8 @@ en entornos sin hardware.
 
 import sys
 import logging
+import statistics
+import time
 
 from components.detection import DetectorCameraOak
 from components.detection.object import Object
@@ -22,6 +24,7 @@ from components.detection.object import Object
 # =================================================================
 
 N_FRAMES          = 50       # frames a procesar en el test de estabilidad
+N_FRAMES_LATENCIA = 200      # frames para el estudio de latencia
 MAX_FALLO_RATIO   = 0.10     # tolerancia máxima de frames nulos (10%)
 VALID_DIRECTIONS  = {"left", "center", "right"}
 VALID_SEVERITIES  = {"leve", "medio", "grave"}
@@ -161,6 +164,55 @@ def test_toggle_state(detector: DetectorCameraOak):
 
     logger.info("Toggle state OK")
 
+def estudio_latencia(detector):
+    """Mide la latencia por frame durante N_FRAMES_LATENCIA iteraciones.
+ 
+    Metricas calculadas:
+    - Latencia minima, maxima y media por frame.
+    - Jitter: desviacion estandar de las diferencias entre frames consecutivos,
+      indicador de irregularidad en el pipeline.
+ 
+    Args:
+        detector: Instancia activa de DetectorCameraOak.
+    """
+    logger.info("— ESTUDIO DE LATENCIA (%d frames) —", N_FRAMES_LATENCIA)
+ 
+    latencias    = []
+    frames_nulos = 0
+ 
+    for i in range(N_FRAMES_LATENCIA):
+        t0     = time.perf_counter()
+        result = detector.detection()
+        t1     = time.perf_counter()
+        ms     = (t1 - t0) * 1000
+ 
+        if result is None:
+            logger.warning("[Frame %d] detection() devolvio None — excluido del estudio", i)
+            frames_nulos += 1
+            continue
+ 
+        latencias.append(ms)
+        logger.debug("[Frame %d] %.2f ms | %d objeto(s)", i, ms, len(result))
+ 
+    if not latencias:
+        logger.error("No se pudo obtener ningun frame valido — estudio abortado")
+        return
+ 
+    # Jitter: desviacion estandar de las diferencias entre frames consecutivos
+    diferencias = [abs(latencias[i] - latencias[i - 1]) for i in range(1, len(latencias))]
+    jitter      = statistics.stdev(diferencias) if len(diferencias) > 1 else 0.0
+ 
+    logger.info("=" * 50)
+    logger.info("RESULTADOS DEL ESTUDIO DE LATENCIA")
+    logger.info("=" * 50)
+    logger.info("Frames medidos   : %d / %d", len(latencias), N_FRAMES_LATENCIA)
+    logger.info("Frames nulos     : %d", frames_nulos)
+    logger.info("-" * 50)
+    logger.info("Latencia minima  : %.2f ms", min(latencias))
+    logger.info("Latencia maxima  : %.2f ms", max(latencias))
+    logger.info("Latencia media   : %.2f ms", statistics.mean(latencias))
+    logger.info("Jitter (std dev) : %.2f ms", jitter)
+    logger.info("=" * 50)
 
 # =================================================================
 # MAIN
@@ -177,6 +229,7 @@ def main():
     test_primer_frame(detector)
     test_estabilidad(detector)
     test_toggle_state(detector)
+    estudio_latencia(detector)
 
     logger.info("=" * 60)
     logger.info("TODOS LOS TESTS SUPERADOS")
