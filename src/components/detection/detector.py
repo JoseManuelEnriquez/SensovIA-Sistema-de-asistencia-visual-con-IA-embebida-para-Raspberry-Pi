@@ -78,7 +78,7 @@ class DetectorCameraOak(IDetector):
             self._monoLeftOut = self._monoLeft.requestOutput(size).link(self._stereo.left)
             self._monoRightOut = self._monoRight.requestOutput(size).link(self._stereo.right)
 
-            archive = dai.NNArchive("src/components/detection/model/Yolov26n.tar.xz ")
+            archive = dai.NNArchive("src/components/detection/model/yolo26n.tar.xz ")
             
             '''
             Testear con yolov6-nano si no funciona el yolov26
