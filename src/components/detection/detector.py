@@ -75,7 +75,7 @@ class DetectorCameraOak(IDetector):
             self._monoLeftOut = self._monoLeft.requestFullResolutionOutput().link(self._stereo.left)
             self._monoRightOut = self._monoRight.requestFullResolutionOutput().link(self._stereo.right)
 
-            archive = dai.NNArchive("src/components/detection/model/Yolov26n.tar.xz")
+            archive = dai.NNArchive("src/components/detection/model/Yolov26n.tar.xz ")
             self._detectionNetwork = self._pipeline.create(
                 dai.node.SpatialDetectionNetwork
             ).build(input=self._camera_node, stereo=self._stereo,nnArchive=archive)
