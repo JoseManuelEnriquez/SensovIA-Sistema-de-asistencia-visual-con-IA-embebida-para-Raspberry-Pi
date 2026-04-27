@@ -6,7 +6,6 @@ from .object import Object
 
 logger = logging.getLogger(__name__)
 
-
 class IDetector(ABC):
     """Interfaz base para los detectores de objetos.
 
@@ -58,10 +57,11 @@ class DetectorCameraOak(IDetector):
         logger.info("Inicializando sistema de inferencia...")
 
         self._state: bool = True
-        self._pipeline = dai.Pipeline()
+        self._device = dai.Device(maxUsbSpeed=dai.UsbSpeed.HIGH)
+        self._pipeline = dai.Pipeline(self._device)
 
         try:
-            self._cameraNode = self._pipeline.create(dai.node.Camera).build()
+            self._camera_node = self._pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_A)
 
             self._monoLeft = self._pipeline.create(dai.node.Camera).build(
                 dai.CameraBoardSocket.CAM_B
@@ -72,15 +72,13 @@ class DetectorCameraOak(IDetector):
 
             self._stereo = self._pipeline.create(dai.node.StereoDepth)
 
-            self._monoLeftOut = self._monoLeft.requestFullResolutionOutput()
-            self._monoRightOut = self._monoRight.requestFullResolutionOutput()
-            self._monoLeftOut.link(self._stereo.left)
-            self._monoRightOut.link(self._stereo.right)
+            self._monoLeftOut = self._monoLeft.requestFullResolutionOutput().link(self._stereo.left)
+            self._monoRightOut = self._monoRight.requestFullResolutionOutput().link(self._stereo.right)
 
+            archive = dai.NNArchive("src/components/detection/model/Yolov26n.tar.xz")
             self._detectionNetwork = self._pipeline.create(
                 dai.node.SpatialDetectionNetwork
-            ).build(self._cameraNode, self._stereo)
-            self._detectionNetwork.setModelPath("model/yolo26n.superblob")
+            ).build(input=self._camera_node, stereo=self._stereo,nnArchive=archive)
             self._qDet = self._detectionNetwork.out.createOutputQueue()
         except Exception:
             logger.critical("Error en la creacion del pipeline")
@@ -89,7 +87,7 @@ class DetectorCameraOak(IDetector):
         logger.info("Creacion del pipeline correctamente")
         
         try:
-            with open("severity.yaml", "r") as f:
+            with open("./src/components/detection/severity.yaml", "r") as f:
                 self._reference_list = yaml.safe_load(f).get("objetos_mapeados", {})
         except FileNotFoundError:
             logger.critical("No se encuentra la lista de objetos: severity.yaml")
