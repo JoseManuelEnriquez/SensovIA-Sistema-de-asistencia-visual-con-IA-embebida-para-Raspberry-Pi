@@ -61,8 +61,6 @@ class DetectorCameraOak(IDetector):
         self._device = dai.Device(maxUsbSpeed=dai.UsbSpeed.HIGH)
         self._pipeline = dai.Pipeline(self._device)
         
-        size = (640, 640)
-
         try:
             self._camera_node = self._pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_A)
 
@@ -78,19 +76,10 @@ class DetectorCameraOak(IDetector):
             self._monoLeftOut = self._monoLeft.requestFullResolutionOutput().link(self._stereo.left)
             self._monoRightOut = self._monoRight.requestFullResolutionOutput().link(self._stereo.right)
 
-            archive = dai.NNArchive("src/components/detection/model/yolo26n.tar.xz")
-            
-            '''
-            # Testear con yolov6-nano si no funciona el yolov26
-            model = dai.NNModelDescription("yolov6-nano")
+            nn_archive = dai.NNArchive("src/components/detection/model/yolov10n.rvc2.tar.xz")
             self._detectionNetwork = self._pipeline.create(
                 dai.node.SpatialDetectionNetwork
-            ).build(input=self._camera_node, stereo=self._stereo, model=model)
-            '''
-
-            self._detectionNetwork = self._pipeline.create(
-                dai.node.SpatialDetectionNetwork
-            ).build(input=self._camera_node, stereo=self._stereo,nnArchive=archive)
+            ).build(input=self._camera_node, stereo=self._stereo, nnArchive=nn_archive)
 
             self._qDet = self._detectionNetwork.out.createOutputQueue()
 
