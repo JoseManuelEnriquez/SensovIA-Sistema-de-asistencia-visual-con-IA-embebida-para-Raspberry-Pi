@@ -75,13 +75,13 @@ class DetectorCameraOak(IDetector):
 
             self._stereo = self._pipeline.create(dai.node.StereoDepth)
             self._stereo.setExtendedDisparity(True)
-            self._monoLeftOut = self._monoLeft.requestOutput(size).link(self._stereo.left)
-            self._monoRightOut = self._monoRight.requestOutput(size).link(self._stereo.right)
+            self._monoLeftOut = self._monoLeft.requestFullResolutionOutput().link(self._stereo.left)
+            self._monoRightOut = self._monoRight.requestFullResolutionOutput().link(self._stereo.right)
 
-            archive = dai.NNArchive("src/components/detection/model/yolo26n.tar.xz ")
+            archive = dai.NNArchive("src/components/detection/model/yolo26n.tar.xz")
             
             '''
-            Testear con yolov6-nano si no funciona el yolov26
+            # Testear con yolov6-nano si no funciona el yolov26
             model = dai.NNModelDescription("yolov6-nano")
             self._detectionNetwork = self._pipeline.create(
                 dai.node.SpatialDetectionNetwork
@@ -91,6 +91,7 @@ class DetectorCameraOak(IDetector):
             self._detectionNetwork = self._pipeline.create(
                 dai.node.SpatialDetectionNetwork
             ).build(input=self._camera_node, stereo=self._stereo,nnArchive=archive)
+
             self._qDet = self._detectionNetwork.out.createOutputQueue()
 
         except Exception:
