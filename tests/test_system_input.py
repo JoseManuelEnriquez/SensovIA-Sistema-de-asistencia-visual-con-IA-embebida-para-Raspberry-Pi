@@ -16,14 +16,15 @@ ruta_src = os.path.join(raiz_tfg, 'src')
 # 3. Añadir 'src' al path para que 'import components' funcione
 sys.path.insert(0, ruta_src)
 
-# Ahora los imports funcionarán correctamente
 from components.input.input_interface import InputInterface
 from components.events.event_handler import EventHandler
 from components.events.event_type import EventType
 from components.events.events import Event
+
+from multiprocessing import Queue
+from queue import Empty
 import RPi.GPIO as GPIO
 import time
-import sys
 import logging
 
 # =================================================================
@@ -51,14 +52,14 @@ class TestEventHandler(EventHandler):
         }
         self.start_time = time.time()
     
-    def receive_event(self, event: Event):
+    def manage_event(self, event: Event):
         elapsed = time.time() - self.start_time
         
         # Mapeo de mensajes para evitar repetir código. Es una tupla donde esta el nombre del boton y el evento que provoca
         msg_map = {
-            EventType.TOGGLE_STATE: ("SLEEP (GPIO 3 - 2s)", "TOGGLE_STATE"),
-            EventType.VOL_UP: ("VOL_UP (GPIO 4)", "VOL_UP"),
-            EventType.VOL_DOWN: ("VOL_DOWN (GPIO 5)", "VOL_DOWN")
+            EventType.TOGGLE_STATE: ("SLEEP (GPIO 17 - 2s)", "TOGGLE_STATE"),
+            EventType.VOL_UP: ("VOL_UP (GPIO 27)", "VOL_UP"),
+            EventType.VOL_DOWN: ("VOL_DOWN (GPIO 22)", "VOL_DOWN")
         }
 
         if event.type in msg_map:
@@ -86,14 +87,13 @@ class TestEventHandler(EventHandler):
         logger.info(summary)
 
 def main():
-    logger.info("Iniciando prueba de sistema: InputInterface")
-    logger.info("Pines: Sleep=3, VolUp=4, VolDown=5")
-    
+    logger.info("\nIniciando prueba de sistema: InputInterface")
+    logger.info("Pines: Sleep=17, VolUp=27, VolDown=22")
+    event_queue = Queue()
     handler = TestEventHandler()
     
     try:
-        # Intentamos inicializar la interfaz
-        input_interface = InputInterface(handler)
+        input_interface = InputInterface(event_queue)
         logger.info("✓ InputInterface cargada correctamente")
         
         duracion_prueba = 60
@@ -102,6 +102,11 @@ def main():
         logger.info(f"⏱️  Monitoreando durante {duracion_prueba} segundos...")
         
         while time.time() - tiempo_inicio < duracion_prueba:
+            try:
+                event = event_queue.get_nowait()
+                handler.manage_event(event=event)
+            except Empty:
+                pass
             restante = int(duracion_prueba - (time.time() - tiempo_inicio))
             print(f"⏳ Tiempo restante: {restante}s  ", end="\r")
             time.sleep(1)
