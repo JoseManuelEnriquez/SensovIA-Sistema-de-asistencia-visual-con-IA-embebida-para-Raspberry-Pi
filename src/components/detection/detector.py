@@ -3,6 +3,7 @@ import yaml
 import logging
 from abc import ABC, abstractmethod
 from .object import Object
+import math
 
 logger = logging.getLogger(__name__)
 
@@ -61,8 +62,6 @@ class DetectorCameraOak(IDetector):
         self._device = dai.Device(maxUsbSpeed=dai.UsbSpeed.HIGH)
         self._pipeline = dai.Pipeline(self._device)
         
-        size = (640, 640)
-
         try:
             self._camera_node = self._pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_A)
 
@@ -75,22 +74,16 @@ class DetectorCameraOak(IDetector):
 
             self._stereo = self._pipeline.create(dai.node.StereoDepth)
             self._stereo.setExtendedDisparity(True)
-            self._monoLeftOut = self._monoLeft.requestOutput(size).link(self._stereo.left)
-            self._monoRightOut = self._monoRight.requestOutput(size).link(self._stereo.right)
+            self._stereo.setDepthAlign(dai.CameraBoardSocket.CAM_A)
+            self._monoLeftOut = self._monoLeft.requestFullResolutionOutput().link(self._stereo.left)
+            self._monoRightOut = self._monoRight.requestFullResolutionOutput().link(self._stereo.right)
 
-            archive = dai.NNArchive("src/components/detection/model/yolo26n.tar.xz ")
-            
-            '''
-            Testear con yolov6-nano si no funciona el yolov26
-            model = dai.NNModelDescription("yolov6-nano")
+            nn_archive = dai.NNArchive("src/components/detection/model/yolov10n.rvc2.tar.xz")
             self._detectionNetwork = self._pipeline.create(
                 dai.node.SpatialDetectionNetwork
-            ).build(input=self._camera_node, stereo=self._stereo, model=model)
-            '''
-
-            self._detectionNetwork = self._pipeline.create(
-                dai.node.SpatialDetectionNetwork
-            ).build(input=self._camera_node, stereo=self._stereo,nnArchive=archive)
+            ).build(input=self._camera_node, stereo=self._stereo, nnArchive=nn_archive)
+            self._detectionNetwork.setDepthLowerThreshold(100)
+            self._detectionNetwork.setDepthUpperThreshold(5000)
             self._qDet = self._detectionNetwork.out.createOutputQueue()
 
         except Exception:
@@ -179,17 +172,37 @@ class DetectorCameraOak(IDetector):
 
             if det.label not in self._reference_list:
                 continue
-
+            
             obj = Object(
                 category=self._reference_list[det.label]["nombre"],
                 confidence=det.confidence,
                 direction=self._get_direction(det.xmin, det.xmax),
-                distance=det.spatialCoordinates.z / 1000,
+                distance=self._get_distance(det.spatialCoordinates.x, 
+                                            det.spatialCoordinates.y,
+                                            det.spatialCoordinates.z),
                 severity=self._reference_list[det.label]["riesgo"],
             )
             object_list.append(obj)
 
         return object_list
+
+    def _get_distance(self, x: float, y: float, z: float,):
+        '''Determina la distancia de un objeto medido por la coordenaza z del nodo SpatialDetectorNetwork
+        
+        La camara usada es una OAK D Lite que tiene un MinZ aproximadamente de 40cm-8m. Si se
+        un objeto esta a 30cm 
+        '''
+        distance = math.sqrt(
+            x ** 2 +
+            y ** 2 +
+            z ** 2
+        )
+        logger.info(f"Distancia euclidea: {distance}")
+        logger.info(f"Distancia z: {z}")
+        if abs(distance - z) > 0.5:
+            return 0.0
+        else:
+            return distance / 1000
 
     def _get_direction(self, xmin: float, xmax: float) -> str:
         """Determina la dirección lateral del objeto respecto a la cámara.
