@@ -25,6 +25,7 @@ Este componente constituye la interfaz táctil del usuario. Está diseñado para
     - **Notificación Centralizada:** Una vez validada la pulsación, la callback emite una señal o mensaje hacia el events_subsystem, delegando la decisión de qué hacer a la lógica central.
 
 - **Dependencias:**
+    - RPi.GPIO==0.7.1
 
 ### 2. Subsistema de Detección (detection_subsystem)
 

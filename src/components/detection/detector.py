@@ -1,157 +1,244 @@
-import onnxruntime as ort
+import depthai as dai
 import yaml
 import logging
-
+from abc import ABC, abstractmethod
 from .object import Object
-from .camera_wrapped import Camera, Camera_wrapped
+import math
 
 logger = logging.getLogger(__name__)
 
-class Detector:
-    """Controlador principal para la detección y filtrado de objetos.
+class IDetector(ABC):
+    """Interfaz base para los detectores de objetos.
 
-    Esta clase coordina el flujo entre la captura de frames, el análisis 
-    de visión artificial y la notificación de eventos. Gestiona el estado 
-    operativo del sistema de detección.
+    Define el contrato que deben cumplir todas las implementaciones
+    concretas de detectores en el sistema.
+    """
+
+    @abstractmethod
+    def detection(self) -> list:
+        """Ejecuta un ciclo de detección y retorna los objetos encontrados.
+
+        Returns:
+            list: Lista de objetos detectados en el frame actual.
+        """
+        pass
+
+    @abstractmethod
+    def toggle_state(self):
+        """Alterna el estado activo/inactivo del detector."""
+        pass
+
+
+class DetectorCameraOak(IDetector):
+    """Detector de objetos basado en la cámara OAK con profundidad espacial.
+
+    Coordina el flujo entre la captura de frames mediante la cámara OAK-D,
+    el análisis de visión artificial con un modelo YOLO y el filtrado de
+    resultados. Utiliza visión estéreo para calcular distancias en 3D.
 
     Attributes:
-        state: Booleano que indica si la detección está activa o en reposo.
-        handler: Instancia encargada de gestionar los eventos generados.
-        reference_list: Lista de objetos de referencia para la comparación.
-        camera: Interfaz de la cámara para la obtención de frames.
+        CONF_THRESHOLD (float): Umbral mínimo de confianza para aceptar
+            una detección. Por defecto ``0.7``.
     """
-    
+
+    CONF_THRESHOLD: float = 0.7
+
     def __init__(self):
-        """Inicia el detector y la camara.
+        """Inicializa el detector, construye el pipeline y carga la configuración.
 
+        Construye el pipeline de DepthAI con los nodos de cámara RGB, cámaras
+        monocromas para visión estéreo y la red neuronal de detección espacial.
+        Carga también el mapa de clases y niveles de riesgo desde ``severity.yaml``.
+
+        Raises:
+            Exception: Si ocurre un error durante la creación del pipeline de DepthAI.
+            FileNotFoundError: Si no se encuentra el archivo ``severity.yaml``.
+            Exception: Si ocurre un error inesperado al cargar ``severity.yaml``.
         """
-        logger.info("Inicializando sistema de inferencia")
-        
-        self.CONF_THRESHOLD = 0.5 # Umbral de confianza
-        self._state: bool = True
-        try:
-            self._camera: Camera = Camera_wrapped() 
-        except Exception:
-            logger.critical("Error al inicializar la camara")
-            raise 
-        logger.info("Camara inicializada correctamente")
-        
-        
-        # Modelo YOLO26 exportado con cabezal uno a uno (end-to-end).
-        # No requiere NMS en el postprocesamiento.
-        # Shape de salida: (1, 300, 6) → [x1, y1, x2, y2, class_id, confidence]
-        try:
-            self._session = ort.InferenceSession("./src/components/detection/model/yolo26n.onnx")
-            self._input_name = self._session.get_inputs()[0].name
-            self._output_name = self._session.get_outputs()[0].name
-        except FileNotFoundError:
-            logger.critical("Modelo ONNX no encontrado")
-            raise
-        except Exception as e:
-            logger.critical("Fallo al inicializar el modelo ONNX")
-            raise
-        logger.info("Modelo de inferencia inicializado correctamente")
+        logger.info("Inicializando sistema de inferencia...")
 
-        # Leemos el archivo yaml que contiene los objetos con su class_id y el riesgo
+        self._state: bool = True
+
+        self._device = dai.Device(maxUsbSpeed=dai.UsbSpeed.HIGH)
+        self._pipeline = dai.Pipeline(self._device)
+        
         try:
-            with open('severity.yaml','r') as f:
-                self._reference_list = yaml.safe_load(f).get('objetos_mapeados', {})
+            self._camera_node = self._pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_A)
+
+            self._monoLeft = self._pipeline.create(dai.node.Camera).build(
+                dai.CameraBoardSocket.CAM_B
+            )
+            self._monoRight = self._pipeline.create(dai.node.Camera).build(
+                dai.CameraBoardSocket.CAM_C
+            )
+
+            self._stereo = self._pipeline.create(dai.node.StereoDepth)
+            self._stereo.setExtendedDisparity(True)
+            self._stereo.setDepthAlign(dai.CameraBoardSocket.CAM_A)
+            self._monoLeftOut = self._monoLeft.requestFullResolutionOutput().link(self._stereo.left)
+            self._monoRightOut = self._monoRight.requestFullResolutionOutput().link(self._stereo.right)
+
+            nn_archive = dai.NNArchive("src/components/detection/model/yolov10n.rvc2.tar.xz")
+            self._detectionNetwork = self._pipeline.create(
+                dai.node.SpatialDetectionNetwork
+            ).build(input=self._camera_node, stereo=self._stereo, nnArchive=nn_archive)
+            self._detectionNetwork.setDepthLowerThreshold(100)
+            self._detectionNetwork.setDepthUpperThreshold(5000)
+            self._qDet = self._detectionNetwork.out.createOutputQueue()
+
+        except Exception:
+            logger.critical("Error en la creacion del pipeline")
+            raise
+
+        logger.info("Creacion del pipeline correctamente")
+        
+        try:
+            with open("./src/components/detection/severity.yaml", "r") as f:
+                self._reference_list = yaml.safe_load(f).get("objetos_mapeados", {})
         except FileNotFoundError:
             logger.critical("No se encuentra la lista de objetos: severity.yaml")
             raise
         except Exception:
             logger.critical("Error inesperado cargando severity.yaml")
             raise
-        logger.info("Lista objetos cargada correctamente")
+
+        logger.info("Lista de objetos cargada correctamente")
+
+        self._pipeline.start()
+        logger.info("Iniciamos pipeline en camara oak")
         logger.info("Sistema de inferencia inicializado correctamente")
 
-    def detection(self):
-        """Ejecuta el ciclo principal de captura y reconocimiento de objetos.
+    def detection(self) -> list | None:
+        """Captura un frame y retorna los objetos detectados tras el filtrado.
 
-        Coordina la obtención del frame, el paso por el modelo de IA y la 
-        posterior generación de eventos si se cumplen los criterios.
+        Si el detector está inactivo (``_state = False``), retorna ``None``
+        sin realizar ninguna operación. En caso de error al obtener el frame
+        de la cola, también retorna ``None`` y registra una advertencia.
+
+        Returns:
+            list | None: Lista de objetos :class:`Object` que superaron los
+            filtros de confianza y están presentes en el mapa de clases, o
+            ``None`` si el detector está inactivo o se produjo un error.
         """
-        if(self._state):
-            input_data = self._camera.get_frame() # get_frame ya aplica preprocesamiento
-            logger.debug("frame obtenido")
-            
-            # --- Inferencia ---
-            try:
-                outputs = self._session.run([self._output_name], {self._input_name: input_data})
-                logger.debug("Inferencia completada")
-            except Exception:
-                logger.warning("Inferencia ONNX fallida, se omite el frame")
-                raise
+        if not self._state:
+            return None
 
-            if outputs is None or len(outputs) == 0: 
-                logger.debug("Tensor vacio")
-                return None# Terminar por tensor vacio
-            
-            prediction = outputs[0] # shape: (1, 300, 6)
+        if not self._pipeline.isRunning():
+            logger.debug("No se realiza deteccion por pipeline cerrado")
+            return None
 
-            if prediction is None or prediction.ndim < 2:
-                logger.debug("Tensor mal formado")
-                return None# Terminar tensor mal formado
-            
-            # --- Postprocesamiento ---
-            object_list = self._apply_filter(prediction[0])
-            logger.debug("Filtro aplicado y retorno de objetos")
-            return object_list
+        try:
+            inDet: dai.ImgDetections = self._qDet.get()
+            logger.debug("Deteccion realizada")
+        except Exception:
+            logger.warning("No se ha podido realizar una deteccion")
+            return None
+
+        object_list = self._apply_filter(inDet.detections)
+        logger.debug("Filtro aplicado y retorno de objetos detectados")
+        return object_list
 
     def toggle_state(self):
+        """Alterna el estado activo/inactivo del detector.
+
+        Cuando el estado es ``False``, :meth:`detection` retorna ``None``
+        sin procesar ningún frame.
+        """
         logger.info("Cambiando de estado")
         self._state = not self._state
 
-    def _apply_filter(self, detections: list):
-        """Filtra la lista de objetos detectados según criterios de relevancia.
+    def _apply_filter(self, detections: list) -> list:
+        """Filtra las detecciones crudas según confianza y mapa de clases.
+
+        Descarta las detecciones cuya confianza sea inferior a
+        :attr:`CONF_THRESHOLD` y aquellas cuya etiqueta no esté registrada
+        en ``severity.yaml``. Las detecciones válidas se convierten en
+        instancias de :class:`Object`.
 
         Args:
-            object_list: Lista de objetos crudos detectados por el modelo.
+            detections (list): Lista de detecciones crudas devuelta por
+                ``dai.ImgDetections.detections``. Cada elemento expone los
+                atributos ``label``, ``confidence``, ``xmin``, ``xmax``,
+                ``ymin``, ``ymax`` y ``spatialCoordinates``.
 
         Returns:
-            list: Objetos que han superado los filtros de confianza y persistencia.
+            list: Lista de objetos :class:`Object` que superaron todos los
+            filtros aplicados.
         """
         object_list = []
         for det in detections:
-            x1, y1, x2, y2 = det[:4]
-            class_id = int(det[4])
-            confidence = float(det[5])
-            
-            cx = (x1 + x2) / 2
-            cy = (y1 + y2) / 2
-            w = x2 - x1
-            h = y2 - y1
-
-            if confidence < self.CONF_THRESHOLD: # Si no supera un umbral, no lo contamos
-                continue
-            
-            if class_id >= len(self._reference_list):
+            if det.confidence < self.CONF_THRESHOLD:
                 continue
 
+            if det.label not in self._reference_list:
+                continue
+            
             obj = Object(
-                category= self._reference_list[class_id]['nombre'],
-                confidence=confidence,
-                direction= self._get_direction(cx),
-                distance= self._get_distance(w, h), 
-                severity= self._reference_list[class_id]['riesgo']
+                category=self._reference_list[det.label]["nombre"],
+                confidence=det.confidence,
+                direction=self._get_direction(det.xmin, det.xmax),
+                distance=self._get_distance(det.spatialCoordinates.x, 
+                                            det.spatialCoordinates.y,
+                                            det.spatialCoordinates.z),
+                severity=self._reference_list[det.label]["riesgo"],
             )
-            object_list.append(obj)    
+            object_list.append(obj)
 
         return object_list
 
-    def _get_direction(self, cx) -> str:
-        if cx < 0.33:
-            return 'left'
-        elif  cx > 0.66:
-            return 'right'
-        else:
-            return 'center'
+    def _get_distance(self, x: float, y: float, z: float,):
+        '''Determina la distancia de un objeto medido por la coordenaza z del nodo SpatialDetectorNetwork
         
-    def _get_distance(self, w, h):
-        area = w * h
-        if area > 0.3:
-            return "muy cerca"
-        elif area > 0.1:
-            return "media distancia"
+        La camara usada es una OAK D Lite que tiene un MinZ aproximadamente de 40cm-8m. Si se
+        un objeto esta a 30cm 
+        '''
+        distance = math.sqrt(
+            x ** 2 +
+            y ** 2 +
+            z ** 2
+        )
+        logger.info(f"Distancia euclidea: {distance}")
+        logger.info(f"Distancia z: {z}")
+        if abs(distance - z) > 0.5:
+            return 0.0
         else:
-            return "lejos"
+            return distance / 1000
+
+    def _get_direction(self, xmin: float, xmax: float) -> str:
+        """Determina la dirección lateral del objeto respecto a la cámara.
+
+        Calcula el punto central horizontal del bounding box usando
+        coordenadas normalizadas (0.0–1.0) y lo clasifica en tres zonas:
+
+        .. code-block:: text
+
+            0.0        0.33       0.66       1.0
+            |----------|----------|----------|
+            | izquierda|  centro  |  derecha |
+
+        Args:
+            xmin (float): Borde izquierdo del bounding box normalizado (0–1).
+            xmax (float): Borde derecho del bounding box normalizado (0–1).
+
+        Returns:
+            str: ``'left'`` si el objeto está en el tercio izquierdo,
+            ``'right'`` si está en el tercio derecho, o ``'center'``
+            si está en el tercio central.
+        """
+        cx = (xmin + xmax) / 2
+        if cx < 0.33:
+            return "left"
+        elif cx > 0.66:
+            return "right"
+        else:
+            return "center"
+        
+    def __del__(self):
+        """Libera los recursos del hardware al destruir la instancia.
+
+        Comprueba la existencia del pipeline antes de detenerlo para evitar
+        errores si ``__init__`` no completó su ejecución correctamente.
+        """
+        if hasattr(self, '_pipeline') and self._pipeline.isRunning():
+            self._pipeline.stop()
+            logger.info("Pipeline de la cámara OAK detenido correctamente")

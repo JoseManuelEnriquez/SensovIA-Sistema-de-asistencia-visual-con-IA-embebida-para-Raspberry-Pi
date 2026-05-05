@@ -1,18 +1,12 @@
 import pytest
 import sys
+from unittest.mock import MagicMock
+
+# Mock a nivel de módulo — activo antes de cualquier import de pytest
+_mock_gpio = MagicMock()
+sys.modules["RPi.GPIO"] = _mock_gpio
 
 @pytest.fixture(scope="session", autouse=True)
-def mock_gpio_module(session_mocker):
-    """
-    Crea un mock del módulo RPi.GPIO para toda la sesión de tests.
-    'session_mocker' es la versión de 'mocker' para scope de sesión.
-    Con esto simulamos todo el HAL de GPIO.
-    """
-    # Creamos el objeto mock
-    mock_gpio = session_mocker.MagicMock()
-    
-    # Inyectamos el mock en el registro de módulos de Python
-    sys.modules["RPi.GPIO"] = mock_gpio
-    
-    yield mock_gpio
-
+def mock_gpio_module():
+    _mock_gpio.reset_mock()  # limpiamos entre sesiones
+    yield _mock_gpio

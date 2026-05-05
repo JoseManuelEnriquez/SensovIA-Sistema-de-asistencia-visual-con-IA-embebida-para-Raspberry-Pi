@@ -1,7 +1,5 @@
 from .events import Event
 from .event_type import EventType
-from components.output import AlertController 
-from components.detection import Detector
 from components.detection import Object
 
 import multiprocessing 
