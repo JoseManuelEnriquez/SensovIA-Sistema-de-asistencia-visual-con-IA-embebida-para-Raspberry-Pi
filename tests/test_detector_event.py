@@ -1,3 +1,19 @@
+# =================================================================
+# TEST DE INTEGRACIÓN — SUBSISTEMA DE DETECCIÓN Y MANEJADOR DE EVENTOS
+#
+# Verifica el flujo completo entre el sistema de inferencia
+# (DetectorCameraOak) y el manejador de eventos (EventHandler).
+#
+# Flujo validado:
+#   1. DetectorCameraOak detecta objetos mediante la cámara OAK.
+#   2. Se construye un Event(DETECTION) y se publica en event_queue.
+#   3. EventHandler consume el evento y lo enruta a alert_queue.
+#   4. Se verifica que el evento final contiene datos válidos.
+#
+# Nota: RPi.GPIO se sustituye por un MagicMock para permitir la
+# ejecución en entornos sin hardware físico (portátil, CI, etc.).
+# =================================================================
+
 import sys
 import logging
 import os
@@ -79,6 +95,19 @@ def test_enviar_detecciones(detector, event_queue):
         raise
     logger.info("Envio de evento deteccion")
 
+def test_toggle_state(detector, detector_queue):
+    try:
+        event = detector_queue.get()
+    except Exception:
+        logger.error("Error recibir evento")
+        logger.error("Fin test - Fallido")
+        raise
+
+    logger.info("Comando recibido")
+    assert event.type == EventType.TOGGLE_STATE
+    detector.toggle_state()
+
+
 def imprimir_objetos(objetos):
     for obj in objetos:
         logger.info(f"Objeto {obj.category} | Distancia {obj.distance} | score {obj.score}")
@@ -110,16 +139,40 @@ def main():
         logger.error("Error inicializacion de subsistemas")
         logger.error("Test finalizado - Fallido")
         raise
-
+    
+    logger.info("=" * 60)
+    logger.info("Test 1: Envio evento deteccion")
     test_enviar_detecciones(detector, event_queue)
     logger.info("Deteccion enviada correctamente")
+    logger.info("=" * 60)
+
+    logger.info("=" * 60)
+    logger.info("Test 2: Recibir evento deteccion")
     test_recibir_detecciones(handler, event_queue)
     logger.info("Deteccion recibida y enviada a la cola de alerts")
-
     event = alert_queue.get()
     assert event.type == EventType.DETECTION and event.data is not None
     logger.info("Mostrando objetos:")
     imprimir_objetos(event.data)
+    logger.info("=" * 60)
+
+    logger.info("=" * 60)
+    logger.info("Test 3: Evento de cambio de estado")
+    logger.info("Manejo de evento toggle")
+    event = Event(EventType.TOGGLE_STATE, None)
+    try:
+        handler.manage_event(event)
+    except Exception:
+        logger.error("Fallo en la notificacion")
+        logger.error("Fin Test - Fallido")
+        raise
+    test_toggle_state(detector, detector_queue)
+    objetos = detector.detection()
+    assert objetos is None
+    logger.info("Cambio de estado correcto")
+    logger.info("=" * 60)
+
+    logger.info("Test finalizado correctamente")
 
 if __name__ == "__main__":
     main()
