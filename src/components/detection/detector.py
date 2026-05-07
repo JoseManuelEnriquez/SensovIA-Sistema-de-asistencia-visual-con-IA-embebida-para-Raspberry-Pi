@@ -173,13 +173,18 @@ class DetectorCameraOak(IDetector):
             if det.label not in self._reference_list:
                 continue
             
+            distance = det.spatialCoordinates.z
+            if distance <= 0.0 and distance > 3000.0: # Si la distancia que mido es mas de 3 metros, lo descarto
+                continue
+            
             obj = Object(
                 category=self._reference_list[det.label]["nombre"],
                 confidence=det.confidence,
                 direction=self._get_direction(det.xmin, det.xmax),
-                distance=self._get_distance(det.spatialCoordinates.z),
+                distance=self._get_distance(distance),
                 severity=self._reference_list[det.label]["riesgo"],
             )
+            logger.debug(f"Objeto: {obj.category} | Distance: {obj.distance}")
             object_list.append(obj)
 
         return object_list
@@ -190,10 +195,7 @@ class DetectorCameraOak(IDetector):
         La camara usada es una OAK D Lite que tiene un MinZ aproximadamente de 40cm-8m. Si se
         un objeto esta a 30cm 
         '''
-        if z > 4000:
-            return 3000 / 1000  # Detectamos como maximo 3 metros
-        else:
-            return z / 1000
+        return z / 1000
 
     def _get_direction(self, xmin: float, xmax: float) -> str:
         """Determina la dirección lateral del objeto respecto a la cámara.
