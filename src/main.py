@@ -6,6 +6,7 @@ import logging
 import logging.handlers
 import os
 import sys
+import asyncio
 
 from components.detection import Detector
 from components.events import Event, EventHandler, EventType
@@ -27,7 +28,7 @@ def main():
 
     inference_process = multiprocessing.Process(target=inference, args=(cmd_detector, event_queue, log_queue,))
     handler_process = multiprocessing.Process(target=handler, args=(event_queue, cmd_detector, cmd_alerts, log_queue,))
-    output_process = multiprocessing.Process(target=output, args=(cmd_alerts, log_queue,))
+    output_process = multiprocessing.Process(target=output_sync, args=(cmd_alerts, log_queue,))
     
     inference_process.start()
     handler_process.start()
@@ -122,6 +123,10 @@ def handler(event_queue: Queue, cmd_detector: Queue, cmd_alerts: Queue, log_queu
             event_handler.manage_event(event)
         except (ValueError, TypeError):
             continue # Descartamos el evento
+
+# Como output es async, necesitamos un wrapped para que seas sincrono para multiprocessing
+def output_sync(cmd_alerts: Queue, log_queue: Queue):
+    asyncio.run(output(cmd_alerts, log_queue))
 
 async def output(cmd_alerts: Queue, log_queue: Queue):
     configure_worker_logging(log_queue)
