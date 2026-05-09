@@ -123,7 +123,7 @@ def handler(event_queue: Queue, cmd_detector: Queue, cmd_alerts: Queue, log_queu
         except (ValueError, TypeError):
             continue # Descartamos el evento
 
-def output(cmd_alerts: Queue, log_queue: Queue):
+async def output(cmd_alerts: Queue, log_queue: Queue):
     configure_worker_logging(log_queue)
     logger = logging.getLogger(__name__)
     
@@ -146,5 +146,5 @@ def output(cmd_alerts: Queue, log_queue: Queue):
         elif event.type == EventType.DETECTION:
             logger.debug("Evento DETECTION recibido")
             data = event.data 
-            alert_controller.notify_alerts(data)
+            await alert_controller.notify_alerts(data)
         

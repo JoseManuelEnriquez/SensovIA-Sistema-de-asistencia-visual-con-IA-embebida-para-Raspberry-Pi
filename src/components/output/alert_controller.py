@@ -43,7 +43,7 @@ class AlertController:
         else:
             self._speaker.configure_vol(self._speaker.VolumeAction.DOWN)
 
-    def notify_alerts(self, objects: list):
+    async def notify_alerts(self, objects: list):
         """Procesa y ejecuta las notificaciones para una lista de objetos detectados.
 
         Args:
@@ -58,9 +58,14 @@ class AlertController:
                 Si el objeto esta en algun lateral (izquierda o derecha) -> sonora
                 Si el objeto esta en frente y a cierta distancia -> sonora 
             '''       
+            if obj.distance >= 0.2 and obj.distance < 1.0:
+                vibration = 1   
+            elif obj.distance >= 1.0 and obj.distance < 2.0:
+                vibration = 2
+            else vibration = 0
 
-            if obj.distance == "cerca" and obj.direction == "center": # Cuando es posible colision inminente
-                self._vibration.play_vibration(0, 0, 0) # Habra que cambiarlo en el futuro
+            if vibration != 0 and obj.direction == "center":
+                await self._vibration.play_vibration(vibration) 
                 
             message: str = f"{obj.category} {obj.direction} {obj.distance}"
             self._speaker.replay_message(message)
