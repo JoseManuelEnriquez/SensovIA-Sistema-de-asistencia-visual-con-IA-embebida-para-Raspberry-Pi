@@ -98,7 +98,7 @@ class Vibration:
         if not self._client or not self._client.is_connected:
             logger.warning("Cliente desconectado. Escritura fallida")
             raise Exception("Cliente no conectado")
-        await self._client.write_gatt_char(self._write_char_uuid, data, response=False)
+        await self._client.write_gatt_char(self._write_char_uuid, bytes([data]), response=False)
         logger.debug(f"Dato enviado por ble: {data}")
 
     async def disconnect(self):

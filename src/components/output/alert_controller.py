@@ -23,9 +23,12 @@ class AlertController:
             vibration: Instancia para el manejo del motor de vibración.
         """
         self._speaker: Speaker = Speaker(10) # Posible cambio
-        self._vibration: Vibration = Vibration(10) 
+        self._vibration: Vibration = Vibration() 
         self._state: bool = True
-        
+    
+    async def initialize_ble(self):
+        await self._vibration.init_ble()
+
     def toggle_state(self):
         self._state = not self._state
 
@@ -62,7 +65,8 @@ class AlertController:
                 vibration = 1   
             elif obj.distance >= 1.0 and obj.distance < 2.0:
                 vibration = 2
-            else vibration = 0
+            else:
+                vibration = 0
 
             if vibration != 0 and obj.direction == "center":
                 await self._vibration.play_vibration(vibration) 

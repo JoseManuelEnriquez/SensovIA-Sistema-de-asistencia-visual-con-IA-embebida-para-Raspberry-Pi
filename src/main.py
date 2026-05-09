@@ -134,6 +134,7 @@ async def output(cmd_alerts: Queue, log_queue: Queue):
     
     logger.info("Iniciado proceso interfaz de salida")
     alert_controller = AlertController()
+    await alert_controller.initialize_ble()
     while True:
         event = cmd_alerts.get()
         if event.type == EventType.TOGGLE_STATE:
