@@ -265,11 +265,11 @@ class EventHandler:
             score += 0
 
         # Agregar peso distancia
-        if obj.distance == "cerca":
+        if obj.distance >= 0.2 and obj.distance < 1.0:
             score += 4
-        elif obj.distance == "distancia media":
+        elif obj.distance >= 1.0 and obj.distance < 2.0:
             score += 2
-        elif obj.distance == "lejos":
+        elif obj.distance >= 2.0 and obj.distance < 3.0:
             score += 0
         else:
             score += 0
