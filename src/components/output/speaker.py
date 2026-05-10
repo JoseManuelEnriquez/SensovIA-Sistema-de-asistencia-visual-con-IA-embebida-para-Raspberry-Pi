@@ -52,22 +52,16 @@ class Speaker:
         Args:
             vol_action: Instancia de VolumeAction que indica la dirección del cambio.
         """
-        # Comportamiento Subir Volumen
-        if self.__vol == 100 and vol_action == self.VolumeAction.UP:
-            self.play_sound(0) # Cambiar frecuencia
-            return
-        else:
-            self.__vol += 5
-            self.__engine.setProperty('volume', self.__vol / 100) # setProperty recibe valores entre 0.0 y 1.0 
-            self.play_sound(0) # Cambiar frecuencia
-
-        # Cuando se quiere bajar el volumen
-        if self.__vol == 0 and vol_action == self.VolumeAction.DOWN:
-            return # no se manda ningun sonido porque esta a 0
-        else:
-            self.__vol -= 5
-            self.__engine.setProperty('volumen', self.__vol / 100) # setProperty recibe valores entre 0.0 y 1.0 
-            self.play_sound(0) # Cambiar frecuencia
+        if vol_action == self.VolumeAction.UP:
+            if self.__vol < 100:
+                self.__vol += 5
+                self.__engine.setProperty('volume', self.__vol / 100)
+            self.play_sound(0)
+        else:  # DOWN
+            if self.__vol > 0:
+                self.__vol -= 5
+                self.__engine.setProperty('volume', self.__vol / 100)
+                self.play_sound(0)
 
     def replay_message(self, message: str):
         """Reproduce un mensaje de voz procesando la cola del motor TTS.
