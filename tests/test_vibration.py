@@ -90,7 +90,7 @@ async def main_async():
     logger.info("=" * 60)
 
 def main():
-    asyncio.run(main_async)
+    asyncio.run(main_async())
 
 if __name__ == "__main__":
     main()
