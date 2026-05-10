@@ -195,6 +195,7 @@ class DetectorCameraOak(IDetector):
         La camara usada es una OAK D Lite que tiene un MinZ aproximadamente de 40cm-8m. Si se
         un objeto esta a 30cm 
         '''
+        
         return z / 1000
 
     def _get_direction(self, xmin: float, xmax: float) -> str:

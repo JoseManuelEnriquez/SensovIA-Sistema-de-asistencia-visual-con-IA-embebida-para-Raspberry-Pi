@@ -99,7 +99,10 @@ def test_inicializacion():
     assert detector._state is True
     assert detector._reference_list, "La lista de objetos de referencia no debe estar vacía"
     logger.info("Inicialización correcta")
+<<<<<<< HEAD
+=======
     time.sleep(0.005)
+>>>>>>> 6532a9c82d38fb97caf43f7d5aa0a473518d2846
     return detector
 
 
