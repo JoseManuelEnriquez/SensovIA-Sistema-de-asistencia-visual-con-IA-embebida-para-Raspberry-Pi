@@ -18,6 +18,7 @@ import sys
 import logging
 import os
 import asyncio
+import time
 
 # 1. Obtener la ruta de 'TFG' (un nivel arriba de 'tests/')
 raiz_tfg = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
@@ -79,10 +80,10 @@ async def main_async():
     await test_inicializacion_ble(vibration)
 
     logger.info("- TEST 2: Reproducir vibracion rapida -")
-    await test_play_vibration(vibration, 1) 
-
+    await test_play_vibration(vibration, vibration.TypeVibration.FAST) 
+    time.sleep(1) # Para que no se solapen
     logger.info("- TEST 3: Reproducir vibracion lenta -")
-    await test_play_vibration(vibration, 2) 
+    await test_play_vibration(vibration, vibration.TypeVibration.SLOW) 
 
     logger.info("=" * 60)
     logger.info("TODOS LOS TESTS SUPERADOS")

@@ -19,6 +19,10 @@ class Vibration:
         _address (str | None): Dirección MAC/UUID del dispositivo, None si no escaneado.
     """
 
+    class TypeVibration(enum):
+        FAST = 1
+        SLOW = 2
+
     def __init__(self):
         """Inicializa la pulsera con configuración por defecto."""
         logger.info("Inicializando pulsera de vibracion")
