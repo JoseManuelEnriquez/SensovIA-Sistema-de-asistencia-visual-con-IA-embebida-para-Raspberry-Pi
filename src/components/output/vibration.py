@@ -26,6 +26,7 @@ class Vibration:
         self._write_char_uuid = "EE01"
         self._client = None
         self._address = None
+        self._isRunning = False
 
     async def play_vibration(self, data: int):
         """Envía una señal de vibración a la pulsera.
@@ -41,7 +42,10 @@ class Vibration:
             por lo que esta función también debe ser async para usar await.
         """
         logger.info("Enviando señal a pulsera")
-        await self.write(data)
+        if not self._isRunning:
+            self._isRunning = True
+            await self.write(data)
+        self._isRunning = False
 
     async def init_ble(self):
         """Inicializa la conexión BLE con el dispositivo.
