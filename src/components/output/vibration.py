@@ -1,10 +1,9 @@
 import asyncio
 from bleak import BleakClient, BleakScanner
 import logging
+from enum import Enum
 
 logger = logging.getLogger(__name__)
-
-# ! Crear un Enum para elegir entre vibracion rapida o lenta
 
 class Vibration:
     """Cliente BLE para controlar una pulsera de vibración.
@@ -19,7 +18,7 @@ class Vibration:
         _address (str | None): Dirección MAC/UUID del dispositivo, None si no escaneado.
     """
 
-    class TypeVibration(enum):
+    class TypeVibration(Enum):
         FAST = 1
         SLOW = 2
 
