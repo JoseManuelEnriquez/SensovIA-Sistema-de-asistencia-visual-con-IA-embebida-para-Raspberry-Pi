@@ -32,7 +32,7 @@ class Vibration:
         self._address = None
         self._isRunning = False
 
-    async def play_vibration(self, data: int):
+    async def play_vibration(self, type_vibration):
         """Envía una señal de vibración a la pulsera.
 
         Args:
@@ -48,7 +48,7 @@ class Vibration:
         logger.info("Enviando señal a pulsera")
         if not self._isRunning:
             self._isRunning = True
-            await self.write(data)
+            await self.write(type_vibration.value)
         self._isRunning = False
 
     async def init_ble(self):
