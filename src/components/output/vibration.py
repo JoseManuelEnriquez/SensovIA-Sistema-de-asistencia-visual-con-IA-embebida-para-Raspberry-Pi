@@ -4,6 +4,7 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+# ! Crear un Enum para elegir entre vibracion rapida o lenta
 
 class Vibration:
     """Cliente BLE para controlar una pulsera de vibración.
@@ -99,7 +100,7 @@ class Vibration:
             logger.warning("Cliente desconectado. Escritura fallida")
             raise Exception("Cliente no conectado")
         await self._client.write_gatt_char(self._write_char_uuid, bytes([data]), response=False)
-        logger.debug(f"Dato enviado por ble: {data}")
+        logger.info(f"Dato enviado: {data}")
 
     async def disconnect(self):
         """Desconecta el cliente BLE del dispositivo.
