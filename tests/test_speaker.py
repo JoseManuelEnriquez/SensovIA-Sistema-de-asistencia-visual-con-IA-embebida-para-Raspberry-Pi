@@ -56,14 +56,14 @@ def test_reproducir_mensaje(speaker, message):
 def test_cambiar_volumen(speaker):
     logger.info("- TEST 3: Configuracion Volumen -")
     logger.info("Aumentamos el volumen")
-    speaker.configure_vol(VolumeAction.UP)
+    speaker.configure_vol(Speaker.VolumeAction.UP)
     # Como por defecto es 50 y sabemos que aumenta de 5 en 5, debe de tener 55
-    if speaker._vol == 55:
+    if speaker._vol != 55:
         logger.error("Error aumentar volumen")
     assert speaker._vol == 55
 
-    speaker.configure_vol(VolumeAction.DOWN)
-    if speaker._vol == 50:
+    speaker.configure_vol(Speaker.VolumeAction.DOWN)
+    if speaker._vol != 50:
         logger.error("Error disminuir volumen")
     assert speaker._vol == 50
     logger.info("Configuracion del volumen correcto")

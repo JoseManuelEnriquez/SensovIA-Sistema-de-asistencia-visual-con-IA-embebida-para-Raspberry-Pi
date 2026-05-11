@@ -64,7 +64,11 @@ class Speaker:
         except Exception:
             logger.critical("Error al iniciar proceso aplay")
             raise
-
+        
+        self._piper.stdin.write(b"Voz activadaa \n")
+        self._piper.stdin.flush()
+        self._piper.wait()
+        
         self._set_volume(self._vol) # Configuramos por defecto 50
         logger.info("Speaker inicializado correctamente")
 
