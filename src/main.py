@@ -14,16 +14,26 @@ from components.output import AlertController
 from components.input import InputInterface
 
 def main():
+
+    # ========================================
+    # Inicializacion de logging
+    # ========================================
     log_queue, listener = setup_logging()
     configure_worker_logging(log_queue=log_queue)
     
     logger = logging.getLogger(__name__)
     logger.info("Inicializando sistema...")
     
+    # ========================================
+    # Inicializacion de cola de mensajes
+    # ========================================
     event_queue: Queue = Queue()
     cmd_detector: Queue = Queue()
     cmd_alerts: Queue = Queue()
 
+    # ========================================
+    # Inicializacion procesos subsistemas
+    # ========================================
     input_interface = InputInterface(event_queue=event_queue)
 
     inference_process = multiprocessing.Process(target=inference, args=(cmd_detector, event_queue, log_queue,))
@@ -34,6 +44,9 @@ def main():
     handler_process.start()
     output_process.start()
 
+    # ========================================
+    # Finalizacion procesos subsistemas
+    # ========================================
     inference_process.join()
     handler_process.join()
     output_process.join()
@@ -42,6 +55,10 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+# ========================================
+# FUNCIONES CONFIGURACION LOGGING
+# ========================================
 
 def setup_logging():
     log_queue = multiprocessing.Queue()
@@ -70,6 +87,10 @@ def configure_worker_logging(log_queue):
     root = logging.getLogger()
     root.addHandler(logging.handlers.QueueHandler(log_queue))
     root.setLevel(logging.DEBUG if os.getenv("DEBUG") else logging.INFO)
+
+# ========================================
+# FUNCIONES PROCESOS DE SUBSISTEMAS
+# ========================================
 
 def inference(cmd_queue: Queue, event_queue: Queue, log_queue: Queue):
     configure_worker_logging(log_queue)
