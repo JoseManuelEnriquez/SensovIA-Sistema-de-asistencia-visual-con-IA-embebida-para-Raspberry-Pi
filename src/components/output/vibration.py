@@ -48,7 +48,7 @@ class Vibration:
         if not self._isRunning:
             self._isRunning = True
             await self.write(type_vibration.value)
-        self._isRunning = False
+            self._isRunning = False
 
     async def init_ble(self):
         """Inicializa la conexión BLE con el dispositivo.

@@ -174,7 +174,7 @@ class DetectorCameraOak(IDetector):
                 continue
             
             distance = det.spatialCoordinates.z
-            if distance <= 0.0 and distance > 3000.0: # Si la distancia que mido es mas de 3 metros, lo descarto
+            if distance <= 0.0 or distance > 3000.0: # Si la distancia que mido es mas de 3 metros, lo descarto
                 continue
             
             obj = Object(
