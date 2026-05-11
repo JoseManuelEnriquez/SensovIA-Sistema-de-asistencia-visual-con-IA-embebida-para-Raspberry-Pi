@@ -1,3 +1,29 @@
+"""
+Módulo de pruebas de integración para el sistema de audio (Speaker).
+ 
+Este archivo contiene tests manuales de integración que verifican el correcto
+funcionamiento del componente `Speaker`, encargado de la reproducción de mensajes
+de voz en el sistema. Las pruebas cubren tres aspectos fundamentales:
+ 
+    1. Inicialización del objeto Speaker y comprobación de que no lanza excepciones.
+    2. Reproducción de un mensaje de texto mediante síntesis de voz.
+    3. Control del volumen (subir y bajar) y validación del estado interno del volumen.
+ 
+Los resultados de cada test se registran tanto en la salida estándar como en el
+archivo ``logs/test_speaker.log``. Este módulo está pensado para ejecutarse de forma
+independiente durante el desarrollo y la validación del subsistema de audio, antes
+de su integración completa en el sistema principal.
+ 
+Uso típico::
+ 
+    python test_speaker.py
+ 
+Note:
+    El archivo de log ``logs/test_speaker.log`` debe existir o el directorio ``logs/``
+    debe estar creado previamente para evitar errores al iniciar el logger.
+"""
+
+
 import sys
 import logging
 import time
@@ -33,6 +59,19 @@ logger = logging.getLogger(__name__)
 # =================================================================
 
 def test_inicializacion_speaker():
+    """Verifica que el objeto Speaker se inicializa sin errores.
+ 
+    Instancia un objeto de la clase `Speaker` y comprueba que el constructor
+    no lanza ninguna excepción. Si la inicialización falla, se registra el
+    error y se propaga la excepción para detener la ejecución del test.
+ 
+    Returns:
+        Speaker: Instancia del speaker correctamente inicializada.
+ 
+    Raises:
+        Exception: Cualquier excepción lanzada durante la construcción del
+            objeto `Speaker`.
+    """
     logger.info("— TEST 1: Inicialización del speaker —")
 
     try:
@@ -45,6 +84,19 @@ def test_inicializacion_speaker():
     return speaker
 
 def test_reproducir_mensaje(speaker, message):
+    """Verifica que el Speaker reproduce un mensaje de texto sin errores.
+ 
+    Llama al método `replay_message` del speaker con el mensaje proporcionado
+    y comprueba que la reproducción se completa sin lanzar excepciones.
+ 
+    Args:
+        speaker (Speaker): Instancia del speaker previamente inicializada.
+        message (str): Texto del mensaje que se desea reproducir por audio.
+ 
+    Raises:
+        Exception: Cualquier excepción lanzada durante la reproducción del
+            mensaje.
+    """
     logger.info("— TEST 2: Reproduccion de mensaje —")
     try:
         speaker.replay_message(message)
@@ -54,6 +106,19 @@ def test_reproducir_mensaje(speaker, message):
     logger.info("Reproduccion del mensaje correcta")
 
 def test_cambiar_volumen(speaker):
+    """Verifica el correcto funcionamiento del control de volumen del Speaker.
+ 
+    Comprueba que las acciones de subir y bajar el volumen modifican el
+    atributo interno ``_vol`` en los incrementos esperados (+5 al subir,
+    -5 al bajar). El volumen de partida por defecto es 50.
+ 
+    Args:
+        speaker (Speaker): Instancia del speaker previamente inicializada.
+ 
+    Raises:
+        AssertionError: Si el volumen tras subir no es 55, o si tras bajar
+            no vuelve a 50.
+    """
     logger.info("- TEST 3: Configuracion Volumen -")
     logger.info("Aumentamos el volumen")
     speaker.configure_vol(Speaker.VolumeAction.UP)
@@ -69,7 +134,12 @@ def test_cambiar_volumen(speaker):
     logger.info("Configuracion del volumen correcto")
 
 def main():
-    
+    """Punto de entrada principal que ejecuta todos los tests de integración.
+ 
+    Orquesta la ejecución secuencial de los tres tests del subsistema de audio:
+    inicialización, reproducción de mensaje y control de volumen. Registra el
+    inicio y fin de la batería de tests mediante separadores visuales en el log.
+    """
     logger.info("=" * 60)
     logger.info("INICIO TEST DE INTEGRACIÓN — SUBSISTEMA DE DETECCIÓN")
     logger.info("=" * 60)
