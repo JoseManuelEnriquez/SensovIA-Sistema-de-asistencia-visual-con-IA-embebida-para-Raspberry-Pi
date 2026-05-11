@@ -53,7 +53,7 @@ class Speaker:
         self._set_volume(self._vol) # Configuramos por defecto 50
         logger.info("Speaker inicializado correctamente")
 
-     def _start_pipeline(self):
+    def _start_pipeline(self):
         self._piper = subprocess.Popen(
             ["piper", "--model", self._model, "--output-raw", "--sentence-silence", "0"],
             stdin=subprocess.PIPE,
