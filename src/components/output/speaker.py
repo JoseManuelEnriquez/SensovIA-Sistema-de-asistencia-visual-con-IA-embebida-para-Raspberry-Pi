@@ -45,7 +45,7 @@ class Speaker:
         self._vol = 50
         self._voice = None
         self._pyaudio = pyaudio.PyAudio()
-        self._ready = threading.Event()
+        self._ready = threading.Event() # Para indicar cuando se carga el modelo
 
         threading.Thread(target=self._load_model, daemon=True).start()
 
@@ -56,8 +56,14 @@ class Speaker:
 
     def _load_model(self):
         logger.info("Cargando modelo TTS")
-        self._voice = PiperVoice.load(self._model_path)
-        self._ready.set()  # modelo listo
+
+        try:
+            self._voice = PiperVoice.load(self._model_path)
+            self._ready.set()  # modelo listo
+        except Exception:
+            logger.critical("Error al cargar modelo TTS")
+
+        logger.info("Modelo cargado correctamente")
 
     def play_sound(self): 
         """Reproduce un archivo de sonido del sistema.
@@ -114,18 +120,23 @@ class Speaker:
 
         # Reproducir con pyaudio
         with wave.open(buffer, "rb") as wav_file:
+            # Se crea el stream pyaudio
             stream = self._pyaudio.open(
-                format=self._pyaudio.get_format_from_width(wav_file.getsampwidth()),
-                channels=wav_file.getnchannels(),
-                rate=wav_file.getframerate(),
-                output=True
+                format=self._pyaudio.get_format_from_width(wav_file.getsampwidth()), # bit por muestra
+                channels=wav_file.getnchannels(), # Mono o Stereo 
+                rate=wav_file.getframerate(), # Frecuencia de muestreo
+                output=True # Indica que es salida
             )
-            stream.write(wav_file.readframes(wav_file.getnframes()))
+
+            # Recoge todos los frames del audio y los lee en bytes para enviarlo a
+            # la tarjeta de sonido
+            stream.write(wav_file.readframes(wav_file.getnframes())) 
+
+            # Se cierra el stream para guardar recursos
             stream.stop_stream()
             stream.close()
         
     def __del__(self):
-        """Cierra ordenadamente los subprocesos de Piper y aplay."""
         logger.info("Cerrando speaker")
         self._pyaudio.terminate()
 
