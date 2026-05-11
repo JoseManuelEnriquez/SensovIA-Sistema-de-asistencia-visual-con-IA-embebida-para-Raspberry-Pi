@@ -7,6 +7,7 @@ import io
 import wave
 import threading
 import pyaudio
+import numpy as np
 
 logger = logging.getLogger(__name__)
 
