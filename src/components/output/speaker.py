@@ -65,13 +65,22 @@ class Speaker:
 
         logger.info("Modelo cargado correctamente")
 
-    def play_sound(self): 
+    def play_sound(self, frequency): 
         """Reproduce un archivo de sonido del sistema.
-
-        .. note::
-            Pendiente de implementar.
         """
-        pass
+
+        duration = 0.2
+        sample_rate=44100
+
+        t = np.linspace(0, duration, int(sample_rate * duration), False)
+        wave = (np.sin(2 * np.pi * frequency * t) * self._vol * 32767).astype(np.int16)
+        
+        # Reproducir
+        stream = p.open(format=pyaudio.paInt16, channels=1, rate=sample_rate, output=True)
+        stream.write(wave.tobytes())
+        stream.stop_stream()
+        stream.close()
+        p.terminate()
 
     def _set_volume(self, volume):
         """Aplica el nivel de volumen al dispositivo de audio del sistema.
@@ -104,10 +113,12 @@ class Speaker:
             if self._vol < 100:
                 self._vol += 5
                 self._set_volume(self._vol)
+                self.play_sound(880)
         else:  # DOWN
             if self._vol > 0:
                 self._vol -= 5
                 self._set_volume(self._vol)
+                self.play_sound(880)
                 
     def replay_message(self, message: str):
         self._ready.wait()  # espera si el modelo aún no cargó
