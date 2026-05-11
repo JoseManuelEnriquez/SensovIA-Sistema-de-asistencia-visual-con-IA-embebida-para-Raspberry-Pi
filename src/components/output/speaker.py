@@ -77,7 +77,7 @@ class Speaker:
         wave = (np.sin(2 * np.pi * frequency * t) * self._vol * 32767).astype(np.int16)
         
         # Reproducir
-        stream = p.open(format=pyaudio.paInt16, channels=1, rate=sample_rate, output=True)
+        stream = self._pyaudio.open(format=pyaudio.paInt16, channels=1, rate=sample_rate, output=True)
         stream.write(wave.tobytes())
         stream.stop_stream()
         stream.close()
