@@ -67,7 +67,7 @@ class Speaker:
             raise
 
         self.replay_message("Sistema Audio iniciadoo")
-        time.sleep(5.0)
+        time.sleep(23)
 
         self._set_volume(self._vol) # Configuramos por defecto 50
         logger.info("Speaker inicializado correctamente")
