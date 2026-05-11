@@ -1,5 +1,8 @@
 from enum import Enum
 import subprocess
+import logging 
+
+logger = logging.getLogger(__name__)
 
 class Speaker:
     """Gestiona la salida de voz y sonidos del sistema mediante Piper TTS.
@@ -30,24 +33,40 @@ class Speaker:
         de audio abierto listo para recibir texto. El volumen inicial
         se establece en 50.
         """
-        self._model = "src/components/output/model/es_ES-carlfm-x_low.onnx"
+        logger.info("Inicializando speaker")
+
+        try:
+            self._model = "src/components/output/model/es_ES-carlfm-x_low.onnx"
+        except Exception:
+            logger.critical("Error al cargar modelo TTS")
+            raise
+
         self._vol = 50
 
-        self._piper = subprocess.Popen(
-            ["piper", "--model", self._model, "--output-raw",
-             "--sentence-silence", "0"],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            # stderr=subprocess.DEVNULL
-        )
+        try:
+            self._piper = subprocess.Popen(     
+                ["piper", "--model", self._model, "--output-raw",
+                "--sentence-silence", "0"],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                # stderr=subprocess.DEVNULL
+            )
+        except Exception:
+            logger.critical("Error al iniciar proceso Piper-TTS")
+            raise
 
-        self._aplay = subprocess.Popen(
-            ["aplay", "-r", "22050", "-f", "S16_LE", "-t", "raw", "-"],
-            stdin=self._piper.stdout,
-            # stderr=subprocess.DEVNULL
-        )
+        try:
+            self._aplay = subprocess.Popen(
+                ["aplay", "-r", "22050", "-f", "S16_LE", "-t", "raw", "-"],
+                stdin=self._piper.stdout,
+                # stderr=subprocess.DEVNULL
+            )
+        except Exception:
+            logger.critical("Error al iniciar proceso aplay")
+            raise
 
         self._set_volume(self._vol) # Configuramos por defecto 50
+        logger.info("Speaker inicializado correctamente")
 
     def play_sound(self): 
         """Reproduce un archivo de sonido del sistema.
@@ -67,6 +86,7 @@ class Speaker:
         Args:
             volume: Nivel de volumen a establecer, entre 0 y 100.
         """
+        logger.debug("Cambiando volumen")
         subprocess.run(
             ["amixer", "-D", "pulse", "set", "Master", f"{volume}%"],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
@@ -82,6 +102,7 @@ class Speaker:
         Args:
             vol_action: Dirección del cambio, instancia de VolumeAction.
         """
+        logger.info(f"Configurando volumen: {vol_action}")
         if vol_action == self.VolumeAction.UP:
             if self._vol < 100:
                 self._vol += 5
@@ -101,11 +122,13 @@ class Speaker:
         Args:
             message: Texto a sintetizar y reproducir.
         """
+        logger.info(f"Reproduciendo: {message}")
         self._piper.stdin.write((message + "\n").encode())
         self._piper.stdin.flush()
             
     def __del__(self):
         """Cierra ordenadamente los subprocesos de Piper y aplay."""
+        logger.info("Cerrando speaker")
         self._piper.stdin.close()
         self._aplay.wait()
 
