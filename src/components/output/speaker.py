@@ -1,8 +1,12 @@
 from enum import Enum
-import subprocess
 import logging 
 import time
+import subprocess
+from piper import PiperVoice
+import io
+import wave
 import threading
+import pyaudio
 
 logger = logging.getLogger(__name__)
 
@@ -37,40 +41,23 @@ class Speaker:
         """
         logger.info("Inicializando speaker")
 
-        try:
-            self._model = "src/components/output/model/es_ES-carlfm-x_low.onnx"
-        except Exception:
-            logger.critical("Error al cargar modelo TTS")
-            raise
-
+        self._model_path = "src/components/output/model/es_ES-carlfm-x_low.onnx"
         self._vol = 50
-        self._ready = threading.Event()  # señal de modelo cargado
+        self._voice = None
+        self._pyaudio = pyaudio.PyAudio()
+        self._ready = threading.Event()
 
-        self._start_pipeline()
+        threading.Thread(target=self._load_model, daemon=True).start()
 
         self._set_volume(self._vol) # Configuramos por defecto 50
+        self.replay_message("Sistema audio iniciado")
+
         logger.info("Speaker inicializado correctamente")
 
-    def _start_pipeline(self):
-        self._piper = subprocess.Popen(
-            ["piper", "--model", self._model, "--output-raw", "--sentence-silence", "0"],
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE
-        )
-        self._aplay = subprocess.Popen(
-            ["aplay", "-D", "pulse", "-r", "22050", "-f", "S16_LE", "-t", "raw", "-"],
-            stdin=self._piper.stdout,
-            stderr=subprocess.PIPE
-        )
-
-        self.replay_message("Sistema Audio iniciado")
-
-        # Espera a que piper confirme que cargó el modelo
-        for line in self._piper.stderr:
-            if "Loaded model" in line.decode():
-                self._ready.set()  # señal: ya está listo
-                break
+    def _load_model(self):
+        logger.info("Cargando modelo TTS")
+        self._voice = PiperVoice.load(self._model_path)
+        self._ready.set()  # modelo listo
 
     def play_sound(self): 
         """Reproduce un archivo de sonido del sistema.
@@ -117,23 +104,28 @@ class Speaker:
                 self._set_volume(self._vol)
                 
     def replay_message(self, message: str):
-        """Sintetiza y reproduce un mensaje de voz mediante Piper TTS.
+        self._ready.wait()  # espera si el modelo aún no cargó
 
-        Envía el texto al proceso de Piper que permanece activo, evitando
-        el tiempo de arranque de un nuevo proceso. La latencia típica
-        es de 200-300ms con modelos de calidad baja.
+        # Sintetizar a buffer en memoria
+        buffer = io.BytesIO()
+        with wave.open(buffer, "wb") as wav_file:
+            self._voice.synthesize_wav(message, wav_file)
+        buffer.seek(0) # Mueve el cursor al inicio
 
-        Args:
-            message: Texto a sintetizar y reproducir.
-        """
-        logger.info(f"Reproduciendo: {message}")
-        self._piper.stdin.write((message + "\n").encode())
-        self._piper.stdin.flush()
+        # Reproducir con pyaudio
+        with wave.open(buffer, "rb") as wav_file:
+            stream = self._pyaudio.open(
+                format=self._pyaudio.get_format_from_width(wav_file.getsampwidth()),
+                channels=wav_file.getnchannels(),
+                rate=wav_file.getframerate(),
+                output=True
+            )
+            stream.write(wav_file.readframes(wav_file.getnframes()))
+            stream.stop_stream()
+            stream.close()
         
-            
     def __del__(self):
         """Cierra ordenadamente los subprocesos de Piper y aplay."""
         logger.info("Cerrando speaker")
-        self._piper.stdin.close()
-        self._aplay.wait()
+        self._pyaudio.terminate()
 
