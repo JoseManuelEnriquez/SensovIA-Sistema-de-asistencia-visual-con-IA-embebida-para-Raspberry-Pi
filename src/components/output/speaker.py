@@ -63,7 +63,7 @@ class Speaker:
         self._aplay = subprocess.Popen(
             ["aplay", "-D", "pulse", "-r", "22050", "-f", "S16_LE", "-t", "raw", "-"],
             stdin=self._piper.stdout,
-            stderr=subprocess.DEVNULL
+            stderr=subprocess.PIPE
         )
 
         self.replay_message("Sistema Audio iniciado")
