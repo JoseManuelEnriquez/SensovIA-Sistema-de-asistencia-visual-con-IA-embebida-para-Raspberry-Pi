@@ -38,13 +38,13 @@ class Speaker:
              "--sentence-silence", "0"],
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL
+            # stderr=subprocess.DEVNULL
         )
 
         self._aplay = subprocess.Popen(
-            ["aplay", "-D", "Pulse", "-r", "22050", "-f", "S16_LE", "-t", "raw", "-"],
+            ["aplay", "-r", "22050", "-f", "S16_LE", "-t", "raw", "-"],
             stdin=self._piper.stdout,
-            stderr=subprocess.DEVNULL
+            # stderr=subprocess.DEVNULL
         )
 
         self._set_volume(self._vol) # Configuramos por defecto 50
