@@ -42,7 +42,7 @@ class Speaker:
         )
 
         self._aplay = subprocess.Popen(
-            ["aplay", "-r", "22050", "-f", "S16_LE", "-t", "raw", "-"],
+            ["aplay", "-D", "Pulse", "-r", "22050", "-f", "S16_LE", "-t", "raw", "-"],
             stdin=self._piper.stdout,
             stderr=subprocess.DEVNULL
         )

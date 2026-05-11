@@ -17,7 +17,7 @@ from components.output.speaker import Speaker
 def main():
     speaker = Speaker()
     speaker.replay_message("hola esto es una pruebaaaaa")
-    speajer.replay_message("esto es otra pruebaa")
+    speaker.replay_message("esto es otra pruebaa")
 
 if __name__=="__main__":
     main()
