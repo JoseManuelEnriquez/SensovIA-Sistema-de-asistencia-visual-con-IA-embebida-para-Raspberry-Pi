@@ -1,75 +1,111 @@
 from enum import Enum
-import pyttsx3 as tts
+import subprocess
 
 class Speaker:
-    """Clase para gestionar la salida de voz y sonidos del sistema.
+    """Gestiona la salida de voz y sonidos del sistema mediante Piper TTS.
 
-    Esta clase utiliza la librería pyttsx3 para convertir texto a voz y 
-    gestionar el nivel de volumen de la salida de audio mediante un motor TTS.
+    Utiliza Piper TTS para convertir texto a voz en tiempo real, manteniendo
+    el proceso activo entre llamadas para minimizar la latencia. El volumen
+    del sistema se controla mediante amixer.
 
     Attributes:
-        VolumeAction: Clase enumerada interna para definir acciones de volumen.
-        vol: Define el volumen del speaker
-        engine: Objecto de la libreria pyttsx3 para convertir texto a audio.
+        VolumeAction (Enum): Enumeración interna para definir la dirección
+            del cambio de volumen.
     """
 
     class VolumeAction(Enum):
-        """Enumeración de las acciones posibles sobre el volumen."""
+        """Dirección del ajuste de volumen.
+
+        Attributes:
+            UP: Incrementa el volumen en 5 unidades.
+            DOWN: Decrementa el volumen en 5 unidades.
+        """
         UP = 1
         DOWN = -1
 
-    def __init__(self, pin_gpio):
-        """Inicializa el motor de texto a voz y la configuración inicial.
+    def __init__(self):
+        """Inicializa el motor TTS y configura el volumen por defecto.
+
+        Lanza los subprocesos de Piper y aplay manteniendo un pipeline
+        de audio abierto listo para recibir texto. El volumen inicial
+        se establece en 50.
+        """
+        self._model = "src/components/output/model/es_ES-carlfm-x_low.onnx"
+        self._vol = 50
+
+        self._piper = subprocess.Popen(
+            ["piper", "--model", self._model, "--output-raw",
+             "--sentence-silence", "0"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL
+        )
+
+        self._aplay = subprocess.Popen(
+            ["aplay", "-r", "22050", "-f", "S16_LE", "-t", "raw", "-"],
+            stdin=self._piper.stdout,
+            stderr=subprocess.DEVNULL
+        )
+
+        self._set_volume(self._vol) # Configuramos por defecto 50
+
+    def play_sound(self): 
+        """Reproduce un archivo de sonido del sistema.
+
+        .. note::
+            Pendiente de implementar.
+        """
+        pass
+
+    def _set_volume(self, volume):
+        """Aplica el nivel de volumen al dispositivo de audio del sistema.
+
+        Llama a amixer sobre el canal Master del dispositivo pulse para
+        establecer el volumen. Este cambio afecta al volumen del sistema,
+        no solo al proceso actual.
 
         Args:
-            pin_gpio: Identificador del pin GPIO (reservado para hardware).
-        
-        Attributes:
-            __pin_gpio (int): Almacena el número de pin asignado.
-            __vol (int): Nivel de volumen actual (0-100).
-            __engine (pyttsx3.Engine): Instancia del motor de síntesis de voz.
+            volume: Nivel de volumen a establecer, entre 0 y 100.
         """
-        self.__pin_gpio = pin_gpio # Dejarlo por si acaso, sino se quita.
-        self.__vol = 100
-        self.__engine = tts.init()
-
-    def play_sound(self, frequency: int): # ver si es necesario al final la frecuencia
-        """Emite un sonido de confirmación acústica mediante síntesis de voz.
-
-        Args:
-            frequency: Valor de frecuencia para el tono (parámetro de reserva).
-        """
-        self.__engine.say("Bip.")
-        self.__engine.runAndWait()
+        subprocess.run(
+            ["amixer", "-D", "pulse", "set", "Master", f"{volume}%"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        )
 
     def configure_vol(self, vol_action: VolumeAction):
-        """Ajusta el volumen del sistema y emite una confirmación sonora.
+        """Ajusta el volumen del sistema en pasos de 5 unidades.
 
-        Incrementa o decrementa el volumen en pasos de 5 unidades. Si el volumen
-        está al máximo y se intenta subir, o al mínimo y se intenta bajar, 
-        se gestiona el límite y la respuesta acústica.
+        Incrementa o decrementa el volumen según la acción indicada,
+        respetando los límites de 0 y 100. Si ya se encuentra en el
+        límite correspondiente, no realiza ningún cambio.
 
         Args:
-            vol_action: Instancia de VolumeAction que indica la dirección del cambio.
+            vol_action: Dirección del cambio, instancia de VolumeAction.
         """
         if vol_action == self.VolumeAction.UP:
-            if self.__vol < 100:
-                self.__vol += 5
-                self.__engine.setProperty('volume', self.__vol / 100)
-            self.play_sound(0)
+            if self._vol < 100:
+                self._vol += 5
+                self._set_volume(self._vol)
         else:  # DOWN
-            if self.__vol > 0:
-                self.__vol -= 5
-                self.__engine.setProperty('volume', self.__vol / 100)
-                self.play_sound(0)
-
+            if self._vol > 0:
+                self._vol -= 5
+                self._set_volume(self._vol)
+                
     def replay_message(self, message: str):
-        """Reproduce un mensaje de voz procesando la cola del motor TTS.
+        """Sintetiza y reproduce un mensaje de voz mediante Piper TTS.
+
+        Envía el texto al proceso de Piper que permanece activo, evitando
+        el tiempo de arranque de un nuevo proceso. La latencia típica
+        es de 200-300ms con modelos de calidad baja.
 
         Args:
-            message: Cadena de texto que será dictada por el altavoz.
+            message: Texto a sintetizar y reproducir.
         """
-        self.__engine.say(message) # agrega el string en una cola de mensajes
-        self.__engine.runAndWait() # Bloquea para emitir los mensajes de la cola
+        self._piper.stdin.write((message + "\n").encode())
+        self._piper.stdin.flush()
             
+    def __del__(self):
+        """Cierra ordenadamente los subprocesos de Piper y aplay."""
+        self._piper.stdin.close()
+        self._aplay.wait()
 
