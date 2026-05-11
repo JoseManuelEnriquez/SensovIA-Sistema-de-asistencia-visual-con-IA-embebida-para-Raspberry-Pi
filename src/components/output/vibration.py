@@ -104,8 +104,9 @@ class Vibration:
             Exception: Si el cliente no está instanciado o no está conectado.
         """
         if not self._client or not self._client.is_connected:
-            logger.warning("Cliente desconectado. Escritura fallida")
-            raise Exception("Cliente no conectado")
+            logger.warning("Cliente desconectado: Escritura fallida")
+            logger.info("Intentando reconexion")
+            self.init_ble()
         await self._client.write_gatt_char(self._write_char_uuid, bytes([data]), response=False)
         logger.info(f"Dato enviado: {data}")
 
