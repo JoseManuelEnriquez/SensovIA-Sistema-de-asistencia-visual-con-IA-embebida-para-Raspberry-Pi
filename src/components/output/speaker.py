@@ -46,9 +46,7 @@ class Speaker:
         self._vol = 50
         self._ready = threading.Event()  # señal de modelo cargado
 
-        threading.Thread(target=self._start_pipeline, daemon=True).start()
-
-        self._ready.wait()
+        self._start_pipeline()
 
         self._set_volume(self._vol) # Configuramos por defecto 50
         logger.info("Speaker inicializado correctamente")
