@@ -1,6 +1,7 @@
 from enum import Enum
 import subprocess
 import logging 
+import time
 
 logger = logging.getLogger(__name__)
 
@@ -65,6 +66,9 @@ class Speaker:
             logger.critical("Error al iniciar proceso aplay")
             raise
 
+        self.replay_message("Sistema Audio iniciadoo")
+        time.sleep(5.0)
+
         self._set_volume(self._vol) # Configuramos por defecto 50
         logger.info("Speaker inicializado correctamente")
 
@@ -125,6 +129,7 @@ class Speaker:
         logger.info(f"Reproduciendo: {message}")
         self._piper.stdin.write((message + "\n").encode())
         self._piper.stdin.flush()
+        
             
     def __del__(self):
         """Cierra ordenadamente los subprocesos de Piper y aplay."""
