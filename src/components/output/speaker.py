@@ -2,6 +2,7 @@ from enum import Enum
 import subprocess
 import logging 
 import time
+import threading
 
 logger = logging.getLogger(__name__)
 
@@ -43,34 +44,35 @@ class Speaker:
             raise
 
         self._vol = 50
+        self._ready = threading.Event()  # señal de modelo cargado
 
-        try:
-            self._piper = subprocess.Popen(     
-                ["piper", "--model", self._model, "--output-raw",
-                "--sentence-silence", "0"],
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                # stderr=subprocess.DEVNULL
-            )
-        except Exception:
-            logger.critical("Error al iniciar proceso Piper-TTS")
-            raise
+        threading.Thread(target=self._start_pipeline, daemon=True).start()
 
-        try:
-            self._aplay = subprocess.Popen(
-                ["aplay", "-r", "22050", "-f", "S16_LE", "-t", "raw", "-"],
-                stdin=self._piper.stdout,
-                # stderr=subprocess.DEVNULL
-            )
-        except Exception:
-            logger.critical("Error al iniciar proceso aplay")
-            raise
-
-        self.replay_message("Sistema Audio iniciadoo")
-        time.sleep(23)
+        self._ready.wait()
 
         self._set_volume(self._vol) # Configuramos por defecto 50
         logger.info("Speaker inicializado correctamente")
+
+     def _start_pipeline(self):
+        self._piper = subprocess.Popen(
+            ["piper", "--model", self._model, "--output-raw", "--sentence-silence", "0"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE
+        )
+        self._aplay = subprocess.Popen(
+            ["aplay", "-D", "pulse", "-r", "22050", "-f", "S16_LE", "-t", "raw", "-"],
+            stdin=self._piper.stdout,
+            stderr=subprocess.DEVNULL
+        )
+
+        self.replay_message("Sistema Audio iniciado")
+
+        # Espera a que piper confirme que cargó el modelo
+        for line in self._piper.stderr:
+            if "Loaded model" in line.decode():
+                self._ready.set()  # señal: ya está listo
+                break
 
     def play_sound(self): 
         """Reproduce un archivo de sonido del sistema.
