@@ -1,31 +1,16 @@
 import multiprocessing
-from multiprocessing import Queue
-from queue import Empty
- 
+from multiprocessing import Queue, Barrier
+from queue import Empty, Full
+import threading
+
 import logging
 import logging.handlers
 import os
 import sys
 import asyncio
 import time
- 
-<<<<<<< HEAD
-from components.detection import DetectorCameraOak
-from components.events import Event, EventHandler, EventType
-from components.output import AlertController
-from components.input import InputInterface
-  
-# Intervalo en segundos entre comprobaciones del watchdog
-WATCHDOG_INTERVAL = 5
+import ctypes
 
-# Segundos de espera antes de forzar la terminacion de un proceso colgado
-WATCHDOG_KILL_TIMEOUT = 3  
-
-
-# ========================================
-# FUNCIONES INICIO DE PROCESOS
-# ========================================
-=======
 from components.detection import Detector
 from components.events import Event, EventHandler, EventType
 from components.output import AlertController
@@ -35,56 +20,13 @@ from components.input import InputInterface
 WATCHDOG_INTERVAL = 5
 # Segundos de espera antes de forzar la terminacion de un proceso colgado
 WATCHDOG_KILL_TIMEOUT = 3
- 
-def main():
- 
-    # ========================================
-    # Inicializacion de logging
-    # ========================================
-    log_queue, listener = setup_logging()
-    configure_worker_logging(log_queue=log_queue)
-    
-    logger = logging.getLogger(__name__)
-    logger.info("Inicializando sistema...")
-    
-    # ========================================
-    # Inicializacion de cola de mensajes
-    # ========================================
-    event_queue: Queue = Queue()
-    cmd_detector: Queue = Queue()
-    cmd_alerts: Queue = Queue()
- 
-    # ========================================
-    # Inicializacion procesos subsistemas
-    # ========================================
-    input_interface = InputInterface(event_queue=event_queue)
- 
-    # Definicion de los subsistemas como (nombre, funcion, args)
-    # para poder relanzarlos desde el watchdog
-    process_definitions = [
-        ("inference", inference, (cmd_detector, event_queue, log_queue)),
-        ("handler",   handler,   (event_queue, cmd_detector, cmd_alerts, log_queue)),
-        ("output",    output_sync, (cmd_alerts, log_queue)),
-    ]
- 
-    processes = _start_all(process_definitions)
- 
-    # ========================================
-    # Watchdog en el proceso principal
-    # ========================================
-    try:
-        while True:
-            time.sleep(WATCHDOG_INTERVAL)
-            processes = _check_processes(processes, process_definitions, logger)
-    except KeyboardInterrupt:
-        logger.info("Interrupcion de teclado recibida, apagando sistema...")
-    finally:
-        _stop_all(processes, logger)
-        input_interface.cleanup()
-        listener.stop()
- 
+# Numero de procesos que tienen que llegar a la barrera
+NUM_PROCESS = 3
 
->>>>>>> ccd21330412bbc220c2c6ba5e83dd8da7c55c352
+# ========================================
+# FUNCIONES MANEJO DE PROCESOS 
+# ========================================
+
 def _start_all(process_definitions: list) -> dict:
     """Lanza todos los subprocesos y devuelve un diccionario {nombre: proceso}."""
     processes = {}
@@ -94,8 +36,7 @@ def _start_all(process_definitions: list) -> dict:
         processes[name] = proc
     return processes
 
-
-def _check_processes(processes: dict, process_definitions: list, logger) -> dict:
+def _check_processes(processes: dict, process_definitions: list, logger, stop_event, lock) -> dict:
     """Comprueba si algún subproceso ha muerto y lo relanza si es necesario.
  
     Args:
@@ -107,22 +48,21 @@ def _check_processes(processes: dict, process_definitions: list, logger) -> dict
         Diccionario actualizado con los procesos activos (relanzados si procede).
     """
     definition_map = {name: (target, args) for name, target, args in process_definitions}
+    with lock:
+        for name, proc in list(processes.items()):
+            if not proc.is_alive():
+                if stop_event.is_set():
+                    break  # no relanzar si estamos apagando
+                exit_code = proc.exitcode
+                logger.warning(f"Proceso '{name}' caido (exit code: {exit_code}). Relanzando...")
+    
+                target, args = definition_map[name]
+                new_proc = multiprocessing.Process(target=target, args=args, name=name)
+                new_proc.start()
+                processes[name] = new_proc
+                logger.info(f"Proceso '{name}' relanzado con PID {new_proc.pid}")
  
-    for name, proc in list(processes.items()):
-        if not proc.is_alive():
-            exit_code = proc.exitcode
-            logger.warning(f"Proceso '{name}' caido (exit code: {exit_code}). Relanzando...")
- 
-            target, args = definition_map[name]
-            new_proc = multiprocessing.Process(target=target, args=args, name=name)
-            new_proc.start()
-            processes[name] = new_proc
-            logger.info(f"Proceso '{name}' relanzado con PID {new_proc.pid}")
- 
-    return processes
-<<<<<<< HEAD
-
-def _stop_all(processes: dict, logger):
+def _stop_all(processes: dict, logger, lock):
     """Detiene todos los subprocesos de forma ordenada.
  
     Intenta terminar cada proceso con SIGTERM y espera WATCHDOG_KILL_TIMEOUT
@@ -132,42 +72,16 @@ def _stop_all(processes: dict, logger):
         processes: Diccionario {nombre: proceso} con los procesos activos.
         logger: Logger del proceso principal.
     """
-    for name, proc in processes.items():
-        if proc.is_alive():
-            logger.info(f"Terminando proceso '{name}' (PID {proc.pid})...")
-            proc.terminate()
-            proc.join(timeout=WATCHDOG_KILL_TIMEOUT)
+    with lock:
+        for name, proc in processes.items():
             if proc.is_alive():
-                logger.warning(f"Proceso '{name}' no respondio a SIGTERM, forzando SIGKILL...")
-                proc.kill()
+                logger.info(f"Terminando proceso '{name}' (PID {proc.pid})...")
+                proc.terminate()
+                proc.join(timeout=WATCHDOG_KILL_TIMEOUT)
+                if proc.is_alive():
+                    logger.warning(f"Proceso '{name}' no respondio a SIGTERM, forzando SIGKILL...")
+                    proc.kill()
  
-=======
-
-def _stop_all(processes: dict, logger):
-    """Detiene todos los subprocesos de forma ordenada.
- 
-    Intenta terminar cada proceso con SIGTERM y espera WATCHDOG_KILL_TIMEOUT
-    segundos. Si sigue vivo, lo fuerza con SIGKILL.
- 
-    Args:
-        processes: Diccionario {nombre: proceso} con los procesos activos.
-        logger: Logger del proceso principal.
-    """
-    for name, proc in processes.items():
-        if proc.is_alive():
-            logger.info(f"Terminando proceso '{name}' (PID {proc.pid})...")
-            proc.terminate()
-            proc.join(timeout=WATCHDOG_KILL_TIMEOUT)
-            if proc.is_alive():
-                logger.warning(f"Proceso '{name}' no respondio a SIGTERM, forzando SIGKILL...")
-                proc.kill()
- 
-
-if __name__ == "__main__":
-    main()
-
-
->>>>>>> ccd21330412bbc220c2c6ba5e83dd8da7c55c352
 # ========================================
 # FUNCIONES CONFIGURACION LOGGING
 # ========================================
@@ -204,24 +118,22 @@ def configure_worker_logging(log_queue):
 # FUNCIONES PROCESOS DE SUBSISTEMAS
 # ========================================
 
-'''
-def inference(cmd_queue: Queue, event_queue: Queue, log_queue: Queue):
-    configure_worker_logging(log_queue)
-    logger = logging.getLogger(__name__)
-    
-    while True:
-'''        
-
-def handler(event_queue: Queue, cmd_detector: Queue, cmd_alerts: Queue, log_queue: Queue):
+def handler(event_queue: Queue, cmd_detector: Queue, cmd_alerts: Queue, log_queue: Queue, barrier, initialized_handler):
     configure_worker_logging(log_queue)
     logger = logging.getLogger(__name__)
     
     logger.info("Iniciado proceso manejador de eventos")
     try:
         event_handler = EventHandler(cmd_detector, cmd_alerts)
+
     except TypeError:
         logger.critical("Fallo inicializacion del manejador de evento, terminando proceso")
         sys.exit(1)
+
+    if not initialized_handler.value:
+            barrier.wait()
+            initialized_handler.value = True
+
     while True:
         try:    
             event = event_queue.get() # El get es bloqueante
@@ -237,16 +149,20 @@ def handler(event_queue: Queue, cmd_detector: Queue, cmd_alerts: Queue, log_queu
             continue # Descartamos el evento
 
 # Como output es async, necesitamos un wrapped para que seas sincrono para multiprocessing
-def output_sync(cmd_alerts: Queue, log_queue: Queue):
-    asyncio.run(output(cmd_alerts, log_queue))
+def output_sync(cmd_alerts: Queue, log_queue: Queue, barrier, initialized_output):
+    asyncio.run(output(cmd_alerts, log_queue, barrier, initialized_output))
 
-async def output(cmd_alerts: Queue, log_queue: Queue):
+async def output(cmd_alerts: Queue, log_queue: Queue, barrier, initialized_output):
     configure_worker_logging(log_queue)
     logger = logging.getLogger(__name__)
     
     logger.info("Iniciado proceso interfaz de salida")
     alert_controller = AlertController()
     await alert_controller.initialize_ble()
+    if not initialized_output.value:
+        barrier.wait()
+        initialized_output.value = True
+    
     while True:
         event = cmd_alerts.get()
         if event.type == EventType.TOGGLE_STATE:
@@ -266,12 +182,20 @@ async def output(cmd_alerts: Queue, log_queue: Queue):
             data = event.data 
             await alert_controller.notify_alerts(data)
         
+def watchdog(processes, process_definitions, logger, stop_event, lock):
+    """Corre en un hilo daemon, independiente del detector."""
+    while not stop_event.is_set():
+        time.sleep(WATCHDOG_INTERVAL)
+        if stop_event.is_set():
+            break
+        logger.debug("Watchdog checkeando procesos")
+        _check_processes(processes, process_definitions, logger, stop_event, lock)
 
 # ========================================
 # FLUJO PRINCIPAL - MAIN
 # ========================================
 def main():
-    
+
     # ========================================
     # Inicializacion de logging
     # ========================================
@@ -284,38 +208,66 @@ def main():
     # ========================================
     # Inicializacion de cola de mensajes
     # ========================================
-    event_queue: Queue = Queue()
+    
+    '''
+    Configuramos la cola de eventos con un tam de 2 para que no se llene de eventos 
+    deteccion antiguos y mantener los recientes.
+    '''
+    event_queue: Queue = Queue(maxsize=2)  
     cmd_detector: Queue = Queue()
     cmd_alerts: Queue = Queue()
- 
+    barrier = Barrier(NUM_PROCESS)
+    
+    # Flags para controlar si watchdog relanza algun proceso
+    initialized_handler = multiprocessing.Value(ctypes.c_bool, False)
+    initialized_output  = multiprocessing.Value(ctypes.c_bool, False)
+
     # ========================================
-    # Inicializacion procesos subsistemas
+    # Inicializacion de los subsistemas
     # ========================================
+
+    '''
+    No es necesario un proceso para InputInterface porque se usa interrupciones y se
+    lanzan en segundo plano las funciones que las manejan
+    '''
     input_interface = InputInterface(event_queue=event_queue)
- 
-    # Definicion de los subsistemas como (nombre, funcion, args)
-    # para poder relanzarlos desde el watchdog
+    
+    '''
+    Definicion de los subsistemas como (nombre, funcion, args)
+    para poder relanzarlos desde el watchdog.
+
+    No se inicializa en un proceso el subsistema de inferencia por un error de hardware.
+    Cuando se inicializa el detector con la camara en un proceso se queda bloqueado por
+    no poder compartir el recurso de USB-C entre el main y el proceso hijo.
+    ''' 
     process_definitions = [
-        ("handler",   handler,   (event_queue, cmd_detector, cmd_alerts, log_queue)),
-        ("output",    output_sync, (cmd_alerts, log_queue)),
+        ("handler",   handler,   (event_queue, cmd_detector, cmd_alerts, log_queue, barrier, initialized_handler)),
+        ("output",    output_sync, (cmd_alerts, log_queue, barrier, initialized_output)),
     ]
  
     processes = _start_all(process_definitions)
     
-    # ========================================
-    # Watchdog en el proceso principal
-    # ========================================
+    # =================================================
+    # Watchdog e inferencia en el proceso principal
+    # =================================================
+    
+    processes_lock = threading.Lock() # Para evitar condiciones de carrera con processes
+    stop_event = threading.Event() # Para avisar que se tiene que parar el watchdog
+
+    watchdog_thread = threading.Thread(
+        target=watchdog,
+        args=(processes, process_definitions, logger, stop_event, processes_lock),
+        daemon=True,
+        name="watchdog"
+    )
+    watchdog_thread.start()
+    
     logger.info("Iniciando sistema inferencia...")
     try:
         detector = DetectorCameraOak()
-        
-        inicio = time.time()
-        fin = time.time()
+        barrier.wait() # Punto de sincronizacion del inicio de todos los subsistemas
+
         while True:
-            if(fin - inicio >= WATCHDOG_INTERVAL):
-                inicio = fin
-                processes = _check_processes(processes, process_definitions, logger)
-            
             try:
                 event: Event = cmd_detector.get_nowait()
                 if event.type == EventType.TOGGLE_STATE:
@@ -327,23 +279,24 @@ def main():
             data = None
             try:  
                 data = detector.detection()
-                # logger.debug("Deteccion realizada correctamente")
             except Exception:
                 continue # Descartamos el frame. Detector loguea el warning
                 
             if data:
-                # logger.debug("Evento DETECTION enviado")
-                event_queue.put(Event(EventType.DETECTION, data))
-            fin = time.time()
+                try:
+                    event_queue.put(Event(EventType.DETECTION, data), block=False)
+                except Full:
+                    pass # La cola de eventos esta llena, descartando evento
             
     except KeyboardInterrupt:
         logger.info("Interrupcion de teclado recibida, apagando sistema...")
         
     except Exception:
-        logger.critical("Fallo al inicializar el detector, terminando proceso")
-        raise
+        logger.critical("Fallo al inicializar el detector.")
     
     finally:
+        stop_event.set()
+        watchdog_thread.join(timeout=WATCHDOG_INTERVAL + 1)
         _stop_all(processes, logger)
         input_interface.cleanup()
         listener.stop()
