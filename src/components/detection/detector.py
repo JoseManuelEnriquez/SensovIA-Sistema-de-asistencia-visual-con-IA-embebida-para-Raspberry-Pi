@@ -58,10 +58,10 @@ class DetectorCameraOak(IDetector):
         logger.info("Inicializando sistema de inferencia...")
 
         self._state: bool = True
-
+        logger.debug("Intentando inicializar device")
         self._device = dai.Device(maxUsbSpeed=dai.UsbSpeed.HIGH)
         self._pipeline = dai.Pipeline(self._device)
-        
+        logger.debug("Intentando crear pipeline")
         try:
             self._camera_node = self._pipeline.create(dai.node.Camera).build(dai.CameraBoardSocket.CAM_A)
 
@@ -71,17 +71,18 @@ class DetectorCameraOak(IDetector):
             self._monoRight = self._pipeline.create(dai.node.Camera).build(
                 dai.CameraBoardSocket.CAM_C
             )
-
+            logger.debug("Creacion de los tres nodos camara")
             self._stereo = self._pipeline.create(dai.node.StereoDepth)
             self._stereo.setExtendedDisparity(True)
             self._stereo.setDepthAlign(dai.CameraBoardSocket.CAM_A)
             self._monoLeftOut = self._monoLeft.requestFullResolutionOutput().link(self._stereo.left)
             self._monoRightOut = self._monoRight.requestFullResolutionOutput().link(self._stereo.right)
-
+            logger.debug("Configuracion de la profundidad")
             nn_archive = dai.NNArchive("src/components/detection/model/yolov10n.rvc2.tar.xz")
             self._detectionNetwork = self._pipeline.create(
                 dai.node.SpatialDetectionNetwork
             ).build(input=self._camera_node, stereo=self._stereo, nnArchive=nn_archive)
+            logger.debug("Modelo cargado")
             self._detectionNetwork.setDepthLowerThreshold(100)
             self._detectionNetwork.setDepthUpperThreshold(5000)
             self._qDet = self._detectionNetwork.out.createOutputQueue()
@@ -129,13 +130,13 @@ class DetectorCameraOak(IDetector):
 
         try:
             inDet: dai.ImgDetections = self._qDet.get()
-            logger.debug("Deteccion realizada")
+            # logger.debug("Deteccion realizada")
         except Exception:
             logger.warning("No se ha podido realizar una deteccion")
             return None
 
         object_list = self._apply_filter(inDet.detections)
-        logger.debug("Filtro aplicado y retorno de objetos detectados")
+        # logger.debug("Filtro aplicado y retorno de objetos detectados")
         return object_list
 
     def toggle_state(self):
@@ -174,7 +175,7 @@ class DetectorCameraOak(IDetector):
                 continue
             
             distance = det.spatialCoordinates.z
-            if distance <= 0.0 and distance > 3000.0: # Si la distancia que mido es mas de 3 metros, lo descarto
+            if distance <= 0.0 or distance > 3000.0: # Si la distancia que mido es mas de 3 metros, lo descarto
                 continue
             
             obj = Object(

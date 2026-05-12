@@ -97,11 +97,13 @@ class EventHandler:
             logger.warning("Intento de procesamiento de una instancia diferente a Event")
             raise TypeError("El parametro event no es una instancia de la clase Event")
 
-        logger.info(f"Procesando evento {event.type}")
+       
         if event.type == EventType.TOGGLE_STATE:
+            logger.info(f"Procesando evento {event.type}")
             self._event_toggle_state(event)
             
         elif event.type == EventType.VOL_UP or event.type == EventType.VOL_DOWN:
+            logger.info(f"Procesando evento {event.type}")
             self._event_volume(event)
        
         elif event.type == EventType.DETECTION:
@@ -190,6 +192,8 @@ class EventHandler:
         object_list.sort()
         if object_list:
             event = Event(EventType.DETECTION, object_list)
+            for obj in object_list:
+                logger.debug(f"Obj: {obj.category} | distance {obj.distance} | direction {obj.direction}")
             try:
                 self._alerts.put(event)
             except ValueError:

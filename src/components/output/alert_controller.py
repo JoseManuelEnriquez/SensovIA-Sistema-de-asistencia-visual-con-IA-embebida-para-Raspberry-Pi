@@ -22,7 +22,7 @@ class AlertController:
             speaker: Instancia para el manejo del altavoz.
             vibration: Instancia para el manejo del motor de vibración.
         """
-        self._speaker: Speaker = Speaker(10) # Posible cambio
+        self._speaker: Speaker = Speaker()
         self._vibration: Vibration = Vibration() 
         self._state: bool = True
     
@@ -52,6 +52,10 @@ class AlertController:
         Args:
             objects: Lista de objetos detectados, ordenados de mayor a menor prioridad.
         """
+
+        if not self._state:
+            return
+
         for obj in objects:
             '''
                 Dependiendo del estado del objeto, se toma la decision de usar un medio u otro para
@@ -62,9 +66,9 @@ class AlertController:
                 Si el objeto esta en frente y a cierta distancia -> sonora 
             '''       
             if obj.distance >= 0.2 and obj.distance < 1.0:
-                vibration = 1   
+                vibration = Vibration.TypeVibration.FAST   
             elif obj.distance >= 1.0 and obj.distance < 2.0:
-                vibration = 2
+                vibration = Vibration.TypeVibration.SLOW
             else:
                 vibration = 0
 
