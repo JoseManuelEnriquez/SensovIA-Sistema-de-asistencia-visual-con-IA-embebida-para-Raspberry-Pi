@@ -6,3 +6,4 @@ logs/
 .depthai_cached_models/
 .cache/
 **/__pycache__/
+.vscode/

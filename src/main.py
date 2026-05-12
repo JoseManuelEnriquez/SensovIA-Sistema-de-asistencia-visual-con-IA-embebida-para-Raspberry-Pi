@@ -9,6 +9,7 @@ import sys
 import asyncio
 import time
  
+<<<<<<< HEAD
 from components.detection import DetectorCameraOak
 from components.events import Event, EventHandler, EventType
 from components.output import AlertController
@@ -24,6 +25,66 @@ WATCHDOG_KILL_TIMEOUT = 3
 # ========================================
 # FUNCIONES INICIO DE PROCESOS
 # ========================================
+=======
+from components.detection import Detector
+from components.events import Event, EventHandler, EventType
+from components.output import AlertController
+from components.input import InputInterface
+ 
+# Intervalo en segundos entre comprobaciones del watchdog
+WATCHDOG_INTERVAL = 5
+# Segundos de espera antes de forzar la terminacion de un proceso colgado
+WATCHDOG_KILL_TIMEOUT = 3
+ 
+def main():
+ 
+    # ========================================
+    # Inicializacion de logging
+    # ========================================
+    log_queue, listener = setup_logging()
+    configure_worker_logging(log_queue=log_queue)
+    
+    logger = logging.getLogger(__name__)
+    logger.info("Inicializando sistema...")
+    
+    # ========================================
+    # Inicializacion de cola de mensajes
+    # ========================================
+    event_queue: Queue = Queue()
+    cmd_detector: Queue = Queue()
+    cmd_alerts: Queue = Queue()
+ 
+    # ========================================
+    # Inicializacion procesos subsistemas
+    # ========================================
+    input_interface = InputInterface(event_queue=event_queue)
+ 
+    # Definicion de los subsistemas como (nombre, funcion, args)
+    # para poder relanzarlos desde el watchdog
+    process_definitions = [
+        ("inference", inference, (cmd_detector, event_queue, log_queue)),
+        ("handler",   handler,   (event_queue, cmd_detector, cmd_alerts, log_queue)),
+        ("output",    output_sync, (cmd_alerts, log_queue)),
+    ]
+ 
+    processes = _start_all(process_definitions)
+ 
+    # ========================================
+    # Watchdog en el proceso principal
+    # ========================================
+    try:
+        while True:
+            time.sleep(WATCHDOG_INTERVAL)
+            processes = _check_processes(processes, process_definitions, logger)
+    except KeyboardInterrupt:
+        logger.info("Interrupcion de teclado recibida, apagando sistema...")
+    finally:
+        _stop_all(processes, logger)
+        input_interface.cleanup()
+        listener.stop()
+ 
+
+>>>>>>> ccd21330412bbc220c2c6ba5e83dd8da7c55c352
 def _start_all(process_definitions: list) -> dict:
     """Lanza todos los subprocesos y devuelve un diccionario {nombre: proceso}."""
     processes = {}
@@ -59,6 +120,7 @@ def _check_processes(processes: dict, process_definitions: list, logger) -> dict
             logger.info(f"Proceso '{name}' relanzado con PID {new_proc.pid}")
  
     return processes
+<<<<<<< HEAD
 
 def _stop_all(processes: dict, logger):
     """Detiene todos los subprocesos de forma ordenada.
@@ -79,6 +141,33 @@ def _stop_all(processes: dict, logger):
                 logger.warning(f"Proceso '{name}' no respondio a SIGTERM, forzando SIGKILL...")
                 proc.kill()
  
+=======
+
+def _stop_all(processes: dict, logger):
+    """Detiene todos los subprocesos de forma ordenada.
+ 
+    Intenta terminar cada proceso con SIGTERM y espera WATCHDOG_KILL_TIMEOUT
+    segundos. Si sigue vivo, lo fuerza con SIGKILL.
+ 
+    Args:
+        processes: Diccionario {nombre: proceso} con los procesos activos.
+        logger: Logger del proceso principal.
+    """
+    for name, proc in processes.items():
+        if proc.is_alive():
+            logger.info(f"Terminando proceso '{name}' (PID {proc.pid})...")
+            proc.terminate()
+            proc.join(timeout=WATCHDOG_KILL_TIMEOUT)
+            if proc.is_alive():
+                logger.warning(f"Proceso '{name}' no respondio a SIGTERM, forzando SIGKILL...")
+                proc.kill()
+ 
+
+if __name__ == "__main__":
+    main()
+
+
+>>>>>>> ccd21330412bbc220c2c6ba5e83dd8da7c55c352
 # ========================================
 # FUNCIONES CONFIGURACION LOGGING
 # ========================================
