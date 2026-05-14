@@ -13,7 +13,7 @@ class Object:
         severity: Grado de importancia o riesgo asociado al objeto (Low, Medium, High).
     """
 
-    def __init__(self, category: str, confidence: float, direction: str, distance: float, severity: str):
+    def __init__(self, category: str, confidence: float, direction: str, distance: float, severity: str, timestamp):
         """Inicia una nueva instancia de un objeto detectado.
 
         Args:
@@ -29,6 +29,7 @@ class Object:
         self._distance = distance
         self._severity = severity
         self._score = 0
+        self._timestamp = timestamp
 
     def __eq__(self, other):
         """Determina si dos objetos de detección son equivalentes.
@@ -112,3 +113,7 @@ class Object:
     def severity(self):
         """str: Devuelve el nivel de severidad asignado al objeto."""
         return self._severity
+        
+    @property
+    def timestamp(self):
+        return self._timestamp

@@ -97,7 +97,6 @@ class EventHandler:
             logger.warning("Intento de procesamiento de una instancia diferente a Event")
             raise TypeError("El parametro event no es una instancia de la clase Event")
 
-       
         if event.type == EventType.TOGGLE_STATE:
             logger.info(f"Procesando evento {event.type}")
             self._event_toggle_state(event)
@@ -179,7 +178,6 @@ class EventHandler:
             logger.debug("Estado inactivo: no procesamos el evento DETECTION")
             return
 
-        logger.debug("Realizando criba de detecciones")
         object_list: list = []
         for obj in objects: 
             try:    
@@ -191,14 +189,15 @@ class EventHandler:
 
         object_list.sort()
         if object_list:
+            logger.debug("Generando alerta")
             event = Event(EventType.DETECTION, object_list)
             for obj in object_list:
-                logger.debug(f"Obj: {obj.category} | distance {obj.distance} | direction {obj.direction}")
+                logger.debug(f"Obj: {obj.category} | distance {obj.distance} | direction {obj.direction} | score {obj.score}")
             try:
                 self._alerts.put(event)
             except ValueError:
                 logger.warning("Evento DETECTION descartado: Cola cerrada")
-        logger.debug("Evento DETECTION procesado")
+        # logger.debug("Evento DETECTION procesado")
             
     def _calculate_scoring(self, obj: Object) -> int:
         """Calcula la puntuación de prioridad de un objeto detectado.
@@ -313,7 +312,6 @@ class EventHandler:
             return False
         else:
             if obj in self._alert_history:
-                logger.debug("Descartando objeto")
                 return True
             else:
                 self._alert_history.add(obj)

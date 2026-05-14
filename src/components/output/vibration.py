@@ -61,8 +61,11 @@ class Vibration:
 
         """
         logger.info("Realizando conexion ble...")
-        if not self._address:
-            await self.scan()
+        try:
+            if not self._address:
+                await self.scan()
+        except Exception:
+            raise
         self._client = BleakClient(self._address)
         await self._client.connect()
         logger.info(f"Conectado a {self._address}")

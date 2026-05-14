@@ -1,6 +1,10 @@
 from .speaker import Speaker
 from .vibration import Vibration
 from components.events import EventType
+import time
+import logging
+
+logger = logging.getLogger(__name__)
 
 class AlertController:
     """Controlador encargado de gestionar las salidas físicas de alerta.
@@ -22,10 +26,16 @@ class AlertController:
             speaker: Instancia para el manejo del altavoz.
             vibration: Instancia para el manejo del motor de vibración.
         """
-        self._speaker: Speaker = Speaker()
-        self._vibration: Vibration = Vibration() 
+        logger.info("Inicializado Controlador de alertas")
+        try:
+            self._speaker: Speaker = Speaker()
+            self._vibration: Vibration = Vibration() 
+        except Exception:
+            logger.critical("Error de inicializacion en controlador de alertas")
+            raise
+        
         self._state: bool = True
-    
+        
     async def initialize_ble(self):
         await self._vibration.init_ble()
 
@@ -52,7 +62,7 @@ class AlertController:
         Args:
             objects: Lista de objetos detectados, ordenados de mayor a menor prioridad.
         """
-
+        
         if not self._state:
             return
 
@@ -65,18 +75,26 @@ class AlertController:
                 Si el objeto esta en algun lateral (izquierda o derecha) -> sonora
                 Si el objeto esta en frente y a cierta distancia -> sonora 
             '''       
+            logger.debug(f"Alertando: {obj.category}")
             if obj.distance >= 0.2 and obj.distance < 1.0:
                 vibration = Vibration.TypeVibration.FAST   
             elif obj.distance >= 1.0 and obj.distance < 2.0:
                 vibration = Vibration.TypeVibration.SLOW
             else:
                 vibration = 0
-
+            
+            if vibration == 0:
+                logger.debug("No se activa vibracion")
+            
             if vibration != 0 and obj.direction == "center":
                 await self._vibration.play_vibration(vibration) 
                 
-            message: str = f"{obj.category} {obj.direction} {obj.distance}"
-            self._speaker.replay_message(message)
+            if obj.severity == "medio" or obj.severity == "grave":
+                logger.debug("Alertando por mensaje")
+                distance = round(obj.distance, 1)
+                message: str = f"{obj.category} {obj.direction} {distance}"
+                self._speaker.replay_message(message)
+                logger.debug(f"Latencia {obj.category}: {time.time() - obj.timestamp}")
             
                 
 
