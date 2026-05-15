@@ -98,7 +98,10 @@ def setup_logging():
     stream_handler.setFormatter(formatter)
     
     # Fichero
-    file_handler = logging.handlers.RotatingFileHandler(
+    if os.getenv("DEBUG"):
+        file_handler = logging.FileHandler("debug.log")
+    else:
+        file_handler = logging.handlers.RotatingFileHandler(
         "./logs/app.log",
         maxBytes=1 * 1024 * 1024,  # 1 MB por fichero
         backupCount=3               # máximo 3 ficheros de backup
