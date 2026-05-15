@@ -184,6 +184,9 @@ class Speaker:
                 with wave.open(io.BytesIO(primera), "rb") as w:
                         self._wav_params = w.getparams()
 
+        with open("test_persona.wav", "wb") as f:
+            f.write(self._cache["person"])
+
     def _recortar_silencio(self, frames: bytes, umbral: int = 200) -> bytes:
         """Elimina muestras de silencio al inicio y al final de un buffer PCM."""
         samples = np.frombuffer(frames, dtype=np.int16)
