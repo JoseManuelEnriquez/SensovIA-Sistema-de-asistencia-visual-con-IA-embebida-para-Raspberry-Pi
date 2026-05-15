@@ -176,7 +176,7 @@ class Speaker:
                     clave = f"{obj_key}_{dir_key}_{dis_key}"
                     texto = f"{obj_txt} {dir_txt} {dis_txt} metros"
                     try:
-                        self._cache[clave] = self._sintetizar_fragmento(texto)
+                        self._cache[clave] = self._sintetizar_chunk(texto)
                     except Exception as e:
                             logger.error(f"Error pre-sintentizando '{clave}': {e}")
 
