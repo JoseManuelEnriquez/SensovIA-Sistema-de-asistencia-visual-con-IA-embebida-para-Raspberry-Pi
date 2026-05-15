@@ -76,7 +76,6 @@ class Speaker:
         return buf.getvalue()
     
     def _presintetizar(self):
-        vocabulario:dict[str, str] = {}
         OBJETOS = {
             "person": "persona",
             "bicycle": "bicicleta",
@@ -170,22 +169,22 @@ class Speaker:
             "2":"dos",
             "3":"tres",
         }  # "0" al "10"
-        vocabulario.update(OBJETOS)
-        vocabulario.update(DIRECTION)
-        vocabulario.update(DISTANCIAS)
-        for clave, texto in vocabulario.items():
+        
+        for obj_key, obj_txt in OBJETOS.items():
+            for dir_key, dir_txt in DIRECTION.items():
+                for dis_key, dis_txt in DISTANCIAS.items():
+                clave = f"{obj_key}_{dir_key}_{dis_key}"
+                texto = f"{obj_txt} {dir_txt} {dis_txt} metros"
                 try:
-                        self._cache[clave] = self._sintentizar_chunk(texto)
+                    self._cache[clave] = self._sintetizar_fragmento(texto)
                 except Exception as e:
                         logger.error(f"Error pre-sintentizando '{clave}': {e}")
-                        
+
         if self._cache:
                 primera = next(iter(self._cache.values()))
                 with wave.open(io.BytesIO(primera), "rb") as w:
                         self._wav_params = w.getparams()
 
-        with open("test_persona.wav", "wb") as f:
-            f.write(self._cache["person"])
 
     def _recortar_silencio(self, frames: bytes, umbral: int = 200) -> bytes:
         """Elimina muestras de silencio al inicio y al final de un buffer PCM."""
@@ -202,8 +201,8 @@ class Speaker:
                 logger.warning("Speaker no esta listo")
                 return
         inicio = time.time()
-        # Se agrega objeto y direccion
-        claves = [obj, direction, distance]
+        
+        claves = [f"{obj}_{direction}_{distance}"]
         frames: list[bytes] = []
         for clave in claves:
                 if clave not in self._cache:
@@ -211,7 +210,7 @@ class Speaker:
                         continue
                 buf = io.BytesIO(self._cache[clave])
                 with wave.open(buf, "rb") as wav:
-                        frames.append(self._recortar_silencio(wav.readframes(wav.getnframes())))
+                        frames.append(wav.readframes(wav.getnframes()))
 
         if not frames or self._wav_params is None:
                 return 
