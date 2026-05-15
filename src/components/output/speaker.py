@@ -165,7 +165,11 @@ class Speaker:
             "right": "derecha",
             "center": "centro"
         }
-        DISTANCIAS = {str(i): f"{i}" for i in range(11)}  # "0" al "10"
+        DISTANCIAS = {
+            "1":"uno",
+            "2":"dos",
+            "3":"tres",
+        }  # "0" al "10"
         vocabulario.update(OBJETOS)
         vocabulario.update(DIRECTION)
         vocabulario.update(DISTANCIAS)
