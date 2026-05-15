@@ -165,9 +165,10 @@ class Speaker:
             "right": "derecha",
             "center": "centro"
         }
+        DISTANCIAS = {str(i): f"{i}" for i in range(11)}  # "0" al "10"
         vocabulario.update(OBJETOS)
         vocabulario.update(DIRECTION)
-        
+        vocabulario.update(DISTANCIAS)
         for clave, texto in vocabulario.items():
                 try:
                         self._cache[clave] = self._sintentizar_chunk(texto)
