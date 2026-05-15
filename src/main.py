@@ -11,7 +11,7 @@ import asyncio
 import time
 import ctypes
 
-from components.detection import Detector
+from components.detection import DetectorCameraOak
 from components.events import Event, EventHandler, EventType
 from components.output import AlertController
 from components.input import InputInterface
