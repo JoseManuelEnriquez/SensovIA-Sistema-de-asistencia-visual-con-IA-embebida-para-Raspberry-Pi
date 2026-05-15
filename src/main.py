@@ -100,6 +100,7 @@ def setup_logging():
     # Fichero
     if os.getenv("DEBUG"):
         file_handler = logging.FileHandler("./logs/sdebug.log")
+        logging.getLogger("bleak").setLevel(logging.WARNING)
     else:
         file_handler = logging.handlers.RotatingFileHandler(
         "./logs/app.log",
