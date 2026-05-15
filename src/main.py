@@ -99,7 +99,7 @@ def setup_logging():
     
     # Fichero
     if os.getenv("DEBUG"):
-        file_handler = logging.FileHandler("./logs/sdebug.log")
+        file_handler = logging.FileHandler("./logs/debug.log")
         logging.getLogger("bleak").setLevel(logging.WARNING)
     else:
         file_handler = logging.handlers.RotatingFileHandler(
@@ -144,7 +144,7 @@ def handler(event_queue: Queue, cmd_detector: Queue, cmd_alerts: Queue, log_queu
             except ValueError:
                 logger.warning("No se puede procesar evento de la cola: Cola cerrada")
                 sys.exit(1) 
-            logger.debug(f"Procesando evento {event.type}")
+            # logger.debug(f"Procesando evento {event.type}")
             
             try:
                 event_handler.manage_event(event)
@@ -157,18 +157,22 @@ def handler(event_queue: Queue, cmd_detector: Queue, cmd_alerts: Queue, log_queu
 # Como output es async, necesitamos un wrapped para que seas sincrono para multiprocessing
 def output_sync(cmd_alerts: Queue, log_queue: Queue, barrier, initialized_output):
     asyncio.run(output(cmd_alerts, log_queue, barrier, initialized_output))
-
+  
+        
 async def output(cmd_alerts: Queue, log_queue: Queue, barrier, initialized_output):
     configure_worker_logging(log_queue)
     logger = logging.getLogger(__name__)
     
     logger.info("Iniciado proceso interfaz de salida")
     try:
-    alert_controller = AlertController()
-        try:
-            await alert_controller.initialize_ble()
-        except Exception:
-            sys.exit(1)
+        alert_controller = AlertController()
+        connected = False
+        while not connected:
+            try:
+                await alert_controller.initialize_ble()
+                connected = True
+            except Exception:
+                logger.info("Reintentando conexion con pulsera de vibracion")
             
         if not initialized_output.value:
             barrier.wait()
@@ -217,7 +221,9 @@ def main():
     configure_worker_logging(log_queue=log_queue)
     
     logger = logging.getLogger(__name__)
-    logger.info("Inicializando sistema...")
+    logger.info("=" * 60)
+    logger.info("INICIALIZANDO SISTEMA")
+    logger.info("=" * 60)
     
     # ========================================
     # Inicializacion de cola de mensajes
@@ -280,8 +286,11 @@ def main():
     try:
         detector = DetectorCameraOak()
         barrier.wait() # Punto de sincronizacion del inicio de todos los subsistemas
-        logger.info("Sistema completo inicializado correctamente")
-        logger.info("Entrando en funcionamiento...")
+        
+        logger.info("=" * 60)
+        logger.info("SISTEMA INICIALIZADO. Entrando en funcionamiento...")
+        logger.info("=" * 60)
+        
         while True:
             try:
                 event: Event = cmd_detector.get_nowait()
