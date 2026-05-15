@@ -300,7 +300,7 @@ def main():
     finally:
         stop_event.set()
         watchdog_thread.join(timeout=WATCHDOG_INTERVAL + 1)
-        _stop_all(processes, logger)
+        _stop_all(processes, logger, processes_lock)
         input_interface.cleanup()
         listener.stop()
 
