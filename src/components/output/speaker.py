@@ -193,7 +193,7 @@ class Speaker:
         if not self._ready.is_set():
                 logger.warning("Speaker no esta listo")
                 return
-        
+        inicio = time.time()
         # Se agrega objeto y direccion
         claves = [obj, direction]
         frames: list[bytes] = []
@@ -216,10 +216,12 @@ class Speaker:
 
         if not frames or self._wav_params is None:
                 return 
-        
+        fin = time.time()
+        logger.debug(f"Tiempo de preparar mensaje: {fin - inicio}")
         self._reproducir_frames(frames)
            
     def _reproducir_frames(self, frames: list[bytes]):
+        inicio = time.time()
         p = self._wav_params
         stream = self._pyaudio.open(
             format=self._pyaudio.get_format_from_width(p.sampwidth),
@@ -231,6 +233,8 @@ class Speaker:
         for chunk in frames:
                 stream.write(chunk)
         stream.stop_stream()
+        fin = time.time()
+        logger.debug(f"Tiempo de reproduccion: {fin - inicio}")
         stream.close()
     
     def replay_message(self, message: str):
