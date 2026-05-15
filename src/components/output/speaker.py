@@ -173,12 +173,12 @@ class Speaker:
         for obj_key, obj_txt in OBJETOS.items():
             for dir_key, dir_txt in DIRECTION.items():
                 for dis_key, dis_txt in DISTANCIAS.items():
-                clave = f"{obj_key}_{dir_key}_{dis_key}"
-                texto = f"{obj_txt} {dir_txt} {dis_txt} metros"
-                try:
-                    self._cache[clave] = self._sintetizar_fragmento(texto)
-                except Exception as e:
-                        logger.error(f"Error pre-sintentizando '{clave}': {e}")
+                    clave = f"{obj_key}_{dir_key}_{dis_key}"
+                    texto = f"{obj_txt} {dir_txt} {dis_txt} metros"
+                    try:
+                        self._cache[clave] = self._sintetizar_fragmento(texto)
+                    except Exception as e:
+                            logger.error(f"Error pre-sintentizando '{clave}': {e}")
 
         if self._cache:
                 primera = next(iter(self._cache.values()))
@@ -201,7 +201,7 @@ class Speaker:
                 logger.warning("Speaker no esta listo")
                 return
         inicio = time.time()
-        
+
         claves = [f"{obj}_{direction}_{distance}"]
         frames: list[bytes] = []
         for clave in claves:
