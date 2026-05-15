@@ -69,7 +69,7 @@ class Speaker:
         logger.info("Pre-sintesis completada.")
         self._ready.set()  # modelo listo
     
-    def _sintentizar_chunk(self, texto: str) -> bytes:
+    def _sintetizar_chunk(self, texto: str) -> bytes:
         buf = io.BytesIO()
         with wave.open(buf, "wb") as wav_out:
                 self._voice.synthesize_wav(texto, wav_out)
@@ -185,7 +185,6 @@ class Speaker:
                 with wave.open(io.BytesIO(primera), "rb") as w:
                         self._wav_params = w.getparams()
 
-
     def _recortar_silencio(self, frames: bytes, umbral: int = 200) -> bytes:
         """Elimina muestras de silencio al inicio y al final de un buffer PCM."""
         samples = np.frombuffer(frames, dtype=np.int16)
@@ -205,12 +204,12 @@ class Speaker:
         claves = [f"{obj}_{direction}_{distance}"]
         frames: list[bytes] = []
         for clave in claves:
-                if clave not in self._cache:
-                        logger.warning(f"Fragmento no cacheado: '{clave}'")
-                        continue
-                buf = io.BytesIO(self._cache[clave])
-                with wave.open(buf, "rb") as wav:
-                        frames.append(wav.readframes(wav.getnframes()))
+            if clave not in self._cache:
+                    logger.warning(f"Fragmento no cacheado: '{clave}'")
+                    continue
+            buf = io.BytesIO(self._cache[clave])
+            with wave.open(buf, "rb") as wav:
+                    frames.append(wav.readframes(wav.getnframes()))
 
         if not frames or self._wav_params is None:
                 return 
