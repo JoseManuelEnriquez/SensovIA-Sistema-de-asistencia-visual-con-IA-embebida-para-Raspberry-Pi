@@ -128,30 +128,31 @@ def handler(event_queue: Queue, cmd_detector: Queue, cmd_alerts: Queue, log_queu
     
     logger.info("Iniciado proceso manejador de eventos")
     try:
-        event_handler = EventHandler(cmd_detector, cmd_alerts)
-
-    except TypeError:
-        logger.critical("Fallo inicializacion del manejador de evento, terminando proceso")
-        sys.exit(1)
-
-    if not initialized_handler.value:
-            barrier.wait()
-            initialized_handler.value = True
-
-    while True:
-        try:    
-            event = event_queue.get() # El get es bloqueante
-        except ValueError:
-            logger.warning("No se puede procesar evento de la cola: Cola cerrada")
-            sys.exit(1) 
-        except KeyboardInterrupt:
-            sys.exit(1)
-        logger.debug(f"Procesando evento {event.type}")
-        
         try:
-            event_handler.manage_event(event)
-        except (ValueError, TypeError):
-            continue # Descartamos el evento
+            event_handler = EventHandler(cmd_detector, cmd_alerts)
+        except TypeError:
+            logger.critical("Fallo inicializacion del manejador de evento, terminando proceso")
+            sys.exit(1)
+    
+        if not initialized_handler.value:
+                barrier.wait()
+                initialized_handler.value = True
+        
+        while True:
+            try:    
+                event = event_queue.get() # El get es bloqueante
+            except ValueError:
+                logger.warning("No se puede procesar evento de la cola: Cola cerrada")
+                sys.exit(1) 
+            logger.debug(f"Procesando evento {event.type}")
+            
+            try:
+                event_handler.manage_event(event)
+            except (ValueError, TypeError):
+                continue # Descartamos el evento
+    except KeyboardInterrupt:
+        logger.info("Cerrando proceso del manejador de eventos")
+        sys.exit(1)
 
 # Como output es async, necesitamos un wrapped para que seas sincrono para multiprocessing
 def output_sync(cmd_alerts: Queue, log_queue: Queue, barrier, initialized_output):
@@ -162,35 +163,38 @@ async def output(cmd_alerts: Queue, log_queue: Queue, barrier, initialized_outpu
     logger = logging.getLogger(__name__)
     
     logger.info("Iniciado proceso interfaz de salida")
-    
-    alert_controller = AlertController()
     try:
-        await alert_controller.initialize_ble()
-    except Exception:
+    alert_controller = AlertController()
+        try:
+            await alert_controller.initialize_ble()
+        except Exception:
+            sys.exit(1)
+            
+        if not initialized_output.value:
+            barrier.wait()
+            initialized_output.value = True
+        
+        while True:
+            event = cmd_alerts.get()
+            if event.type == EventType.TOGGLE_STATE:
+                logger.debug("Evento TOGGLE_STATE recibido")
+                alert_controller.toggle_state()
+            
+            elif event.type == EventType.VOL_UP:
+                logger.debug("Evento VOL_UP recibido")
+                alert_controller.change_vol(EventType.VOL_UP)
+
+            elif event.type == EventType.VOL_DOWN:
+                logger.debug("Evento VOL_DOWN recibido")
+                alert_controller.change_vol(EventType.VOL_DOWN)
+
+            elif event.type == EventType.DETECTION:
+                logger.debug("Evento DETECTION recibido")
+                data = event.data 
+                await alert_controller.notify_alerts(data)
+    except KeyboardInterrupt:
+        logger.info("Cerrando proceso de la interfaz de salida")
         sys.exit(1)
-        
-    if not initialized_output.value:
-        barrier.wait()
-        initialized_output.value = True
-    
-    while True:
-        event = cmd_alerts.get()
-        if event.type == EventType.TOGGLE_STATE:
-            logger.debug("Evento TOGGLE_STATE recibido")
-            alert_controller.toggle_state()
-        
-        elif event.type == EventType.VOL_UP:
-            logger.debug("Evento VOL_UP recibido")
-            alert_controller.change_vol(EventType.VOL_UP)
-
-        elif event.type == EventType.VOL_DOWN:
-            logger.debug("Evento VOL_DOWN recibido")
-            alert_controller.change_vol(EventType.VOL_DOWN)
-
-        elif event.type == EventType.DETECTION:
-            logger.debug("Evento DETECTION recibido")
-            data = event.data 
-            await alert_controller.notify_alerts(data)
         
 def watchdog(processes, process_definitions, logger, stop_event, lock):
     """Corre en un hilo daemon, independiente del detector."""
@@ -276,7 +280,8 @@ def main():
     try:
         detector = DetectorCameraOak()
         barrier.wait() # Punto de sincronizacion del inicio de todos los subsistemas
-
+        logger.info("Sistema completo inicializado correctamente")
+        logger.info("Entrando en funcionamiento...")
         while True:
             try:
                 event: Event = cmd_detector.get_nowait()
