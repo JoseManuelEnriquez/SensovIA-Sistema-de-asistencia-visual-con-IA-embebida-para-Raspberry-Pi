@@ -105,6 +105,15 @@ def test_reproducir_mensaje(speaker, message):
         raise
     logger.info("Reproduccion del mensaje correcta")
 
+def test_reproducir_alert(speaker):
+    logger.info("— TEST 3: Reproduccion de mensaje —")
+    try:
+        speaker.alert("person","izquierda","2.0")
+    except Exception:
+        logger.error("Error al reproducir mensaje")
+        raise
+    logger.info("Reproduccion del mensaje correcta")
+
 def test_cambiar_volumen(speaker):
     """Verifica el correcto funcionamiento del control de volumen del Speaker.
  
@@ -119,7 +128,7 @@ def test_cambiar_volumen(speaker):
         AssertionError: Si el volumen tras subir no es 55, o si tras bajar
             no vuelve a 50.
     """
-    logger.info("- TEST 3: Configuracion Volumen -")
+    logger.info("- TEST 4: Configuracion Volumen -")
     logger.info("Aumentamos el volumen")
     speaker.configure_vol(Speaker.VolumeAction.UP)
     # Como por defecto es 50 y sabemos que aumenta de 5 en 5, debe de tener 55
@@ -146,6 +155,7 @@ def main():
 
     speaker = test_inicializacion_speaker()
     test_reproducir_mensaje(speaker, "Reproducion prueba uno")
+    test_reproducir_alert(speaker)
     test_cambiar_volumen(speaker)
 
     logger.info("=" * 60)

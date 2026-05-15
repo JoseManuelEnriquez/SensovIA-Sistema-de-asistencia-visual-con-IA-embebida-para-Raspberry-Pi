@@ -78,7 +78,86 @@ class Speaker:
     def _presintetizar(self):
             vocabulario:dict[str, str] = {}
             OBJETOS = {
-                "person": "persona"
+                "person": "persona",
+                "bicycle": "bicicleta",
+                "car": "coche",
+                "motorcycle": "moto",
+                "airplane": "avión",
+                "bus": "autobús",
+                "train": "tren",
+                "truck": "camión",
+                "boat": "barco",
+                "traffic light": "semáforo",
+                "fire hydrant": "boca de incendio",
+                "stop sign": "señal de stop",
+                "parking meter": "parquímetro",
+                "bench": "banco",
+                "bird": "pájaro",
+                "cat": "gato",
+                "dog": "perro",
+                "horse": "caballo",
+                "sheep": "oveja",
+                "cow": "vaca",
+                "elephant": "elefante",
+                "bear": "oso",
+                "zebra": "cebra",
+                "giraffe": "jirafa",
+                "backpack": "mochila",
+                "umbrella": "paraguas",
+                "handbag": "bolso",
+                "tie": "corbata",
+                "suitcase": "maleta",
+                "frisbee": "frisbee",
+                "skis": "esquís",
+                "snowboard": "snowboard",
+                "sports ball": "balón",
+                "kite": "cometa",
+                "baseball bat": "bate de béisbol",
+                "baseball glove": "guante de béisbol",
+                "skateboard": "monopatín",
+                "surfboard": "tabla de surf",
+                "tennis racket": "raqueta de tenis",
+                "bottle": "botella",
+                "wine glass": "copa de vino",
+                "cup": "taza",
+                "fork": "tenedor",
+                "knife": "cuchillo",
+                "spoon": "cuchara",
+                "bowl": "cuenco",
+                "banana": "plátano",
+                "apple": "manzana",
+                "sandwich": "sándwich",
+                "orange": "naranja",
+                "broccoli": "brócoli",
+                "carrot": "zanahoria",
+                "hot dog": "perrito caliente",
+                "pizza": "pizza",
+                "donut": "donut",
+                "cake": "tarta",
+                "chair": "silla",
+                "couch": "sofá",
+                "potted plant": "planta",
+                "bed": "cama",
+                "dining table": "mesa",
+                "toilet": "inodoro",
+                "tv": "televisión",
+                "laptop": "portátil",
+                "mouse": "ratón",
+                "remote": "mando a distancia",
+                "keyboard": "teclado",
+                "cell phone": "teléfono móvil",
+                "microwave": "microondas",
+                "oven": "horno",
+                "toaster": "tostadora",
+                "sink": "fregadero",
+                "refrigerator": "nevera",
+                "book": "libro",
+                "clock": "reloj",
+                "vase": "jarrón",
+                "scissors": "tijeras",
+                "teddy bear": "osito de peluche",
+                "hair drier": "secador de pelo",
+                "toothbrush": "cepillo de dientes",
             }
             
             DIRECTION = {
@@ -101,45 +180,76 @@ class Speaker:
                             self._wav_params = w.getparams()
             
     def alert(self, obj: str, direction: str, distance: str):
-            if not self._ready.is_set():
-                    logger.warning("Speaker no esta listo")
-                    return
-            
-            # Se agrega objeto y direccion
-            claves = [obj, direction]
-            frames: list[bytes] = []
-            for clave in claves:
-                    if clave not in self._cache:
-                            logger.warning(f"Fragmento no cacheado: '{clave}'")
-                            continue
-                    buf = io.BytesIO(self._cache[clave])
-                    with wave.open(buf, "rb") as wav:
-                            frames.append(wav.readframes(wav.getnframes()))
-           
-           # Se agrega la distancia
-            buf = self._sintentizar_chunk(distance)
+        if not self._ready.is_set():
+                logger.warning("Speaker no esta listo")
+                return
+        
+        # Se agrega objeto y direccion
+        claves = [obj, direction]
+        frames: list[bytes] = []
+        for clave in claves:
+                if clave not in self._cache:
+                        logger.warning(f"Fragmento no cacheado: '{clave}'")
+                        continue
+                buf = io.BytesIO(self._cache[clave])
+                with wave.open(buf, "rb") as wav:
+                        frames.append(wav.readframes(wav.getnframes()))
+        
+        # Se agrega la distancia
+        try:
+            audio_dist = self._sintentizar_chunk(distance)
+            buf = io.BytesIO(audio_dist)
             with wave.open(buf, "rb") as wav:
                     frames.append(wav.readframes(wav.getnframes()))
-           
-            if not frames or self._wav_params is None:
-                   return 
-           
-            self._reproducir_frames(frames)
+        except Exception as e:
+            logger.error(f"Error sintetizando distancia '{distance}': {e}")
+            
+        if not frames or self._wav_params is None:
+                return 
+        
+        self._reproducir_frames(frames)
            
     def _reproducir_frames(self, frames: list[bytes]):
-            p = self._wav_params
-            stream = self._pyaudio.open(
-                format=self._pyaudio.get_format_from_width(p.sampwidth),
-                channels=p.nchannels,
-                rate=p.framerate,
-                output=True,
-            )
-            
-            for chunk in frames:
-                    stream.write(chunk)
-            stream.stop_stream()
-            stream.close()
+        p = self._wav_params
+        stream = self._pyaudio.open(
+            format=self._pyaudio.get_format_from_width(p.sampwidth),
+            channels=p.nchannels,
+            rate=p.framerate,
+            output=True,
+        )
+        
+        for chunk in frames:
+                stream.write(chunk)
+        stream.stop_stream()
+        stream.close()
     
+    def replay_message(self, message: str):
+            self._ready.wait()  # espera si el modelo aún no cargó
+
+            # Sintetizar a buffer en memoria
+            buffer = io.BytesIO()
+            with wave.open(buffer, "wb") as wav_file:
+                self._voice.synthesize_wav(message, wav_file)
+            buffer.seek(0) # Mueve el cursor al inicio
+
+            # Reproducir con pyaudio
+            with wave.open(buffer, "rb") as wav_file:
+                # Se crea el stream pyaudio
+                stream = self._pyaudio.open(
+                    format=self._pyaudio.get_format_from_width(wav_file.getsampwidth()), # bit por muestra
+                    channels=wav_file.getnchannels(), # Mono o Stereo 
+                    rate=wav_file.getframerate(), # Frecuencia de muestreo
+                    output=True # Indica que es salida
+                )
+
+                # Recoge todos los frames del audio y los lee en bytes para enviarlo a
+                # la tarjeta de sonido
+                stream.write(wav_file.readframes(wav_file.getnframes())) 
+
+                # Se cierra el stream para guardar recursos
+                stream.stop_stream()
+                stream.close()
+
     def play_sound(self, frequency): 
         """Reproduce un archivo de sonido del sistema.
         """
@@ -196,34 +306,7 @@ class Speaker:
                 self._vol -= 5
                 self._set_volume(self._vol)
                 self.play_sound(880)
-                
-    def replay_message(self, message: str):
-        self._ready.wait()  # espera si el modelo aún no cargó
-
-        # Sintetizar a buffer en memoria
-        buffer = io.BytesIO()
-        with wave.open(buffer, "wb") as wav_file:
-            self._voice.synthesize_wav(message, wav_file)
-        buffer.seek(0) # Mueve el cursor al inicio
-
-        # Reproducir con pyaudio
-        with wave.open(buffer, "rb") as wav_file:
-            # Se crea el stream pyaudio
-            stream = self._pyaudio.open(
-                format=self._pyaudio.get_format_from_width(wav_file.getsampwidth()), # bit por muestra
-                channels=wav_file.getnchannels(), # Mono o Stereo 
-                rate=wav_file.getframerate(), # Frecuencia de muestreo
-                output=True # Indica que es salida
-            )
-
-            # Recoge todos los frames del audio y los lee en bytes para enviarlo a
-            # la tarjeta de sonido
-            stream.write(wav_file.readframes(wav_file.getnframes())) 
-
-            # Se cierra el stream para guardar recursos
-            stream.stop_stream()
-            stream.close()
-        
+                    
     def __del__(self):
         logger.info("Cerrando speaker")
         self._pyaudio.terminate()
