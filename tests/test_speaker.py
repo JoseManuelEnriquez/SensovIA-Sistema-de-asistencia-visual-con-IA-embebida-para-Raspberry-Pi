@@ -108,7 +108,10 @@ def test_reproducir_mensaje(speaker, message):
 def test_reproducir_alert(speaker):
     logger.info("— TEST 3: Reproduccion de mensaje —")
     try:
-        speaker.alert("person","izquierda","2.0")
+        inicio = time.time()
+        speaker.alert("person","left","2.0")
+        fin = time.time()
+        logger.info(f"Latencia: {fin - inicio}")
     except Exception:
         logger.error("Error al reproducir mensaje")
         raise

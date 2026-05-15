@@ -203,7 +203,7 @@ class Speaker:
                     frames.append(wav.readframes(wav.getnframes()))
         except Exception as e:
             logger.error(f"Error sintetizando distancia '{distance}': {e}")
-            
+
         if not frames or self._wav_params is None:
                 return 
         
