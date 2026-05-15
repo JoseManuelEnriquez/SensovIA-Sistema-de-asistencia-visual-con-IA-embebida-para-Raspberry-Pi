@@ -70,117 +70,117 @@ class Speaker:
         self._ready.set()  # modelo listo
     
     def _sintentizar_chunk(self, texto: str) -> bytes:
-            buf = io.BytesIO()
-            with wave.open(buf, "wb") as wav_out:
-                    self._voice.synthesize_wav(texto, wav_out)
-            return buf.getvalue()
+        buf = io.BytesIO()
+        with wave.open(buf, "wb") as wav_out:
+                self._voice.synthesize_wav(texto, wav_out)
+        return buf.getvalue()
     
     def _presintetizar(self):
-            vocabulario:dict[str, str] = {}
-            OBJETOS = {
-                "person": "persona",
-                "bicycle": "bicicleta",
-                "car": "coche",
-                "motorcycle": "moto",
-                "airplane": "avión",
-                "bus": "autobús",
-                "train": "tren",
-                "truck": "camión",
-                "boat": "barco",
-                "traffic light": "semáforo",
-                "fire hydrant": "boca de incendio",
-                "stop sign": "señal de stop",
-                "parking meter": "parquímetro",
-                "bench": "banco",
-                "bird": "pájaro",
-                "cat": "gato",
-                "dog": "perro",
-                "horse": "caballo",
-                "sheep": "oveja",
-                "cow": "vaca",
-                "elephant": "elefante",
-                "bear": "oso",
-                "zebra": "cebra",
-                "giraffe": "jirafa",
-                "backpack": "mochila",
-                "umbrella": "paraguas",
-                "handbag": "bolso",
-                "tie": "corbata",
-                "suitcase": "maleta",
-                "frisbee": "frisbee",
-                "skis": "esquís",
-                "snowboard": "snowboard",
-                "sports ball": "balón",
-                "kite": "cometa",
-                "baseball bat": "bate de béisbol",
-                "baseball glove": "guante de béisbol",
-                "skateboard": "monopatín",
-                "surfboard": "tabla de surf",
-                "tennis racket": "raqueta de tenis",
-                "bottle": "botella",
-                "wine glass": "copa de vino",
-                "cup": "taza",
-                "fork": "tenedor",
-                "knife": "cuchillo",
-                "spoon": "cuchara",
-                "bowl": "cuenco",
-                "banana": "plátano",
-                "apple": "manzana",
-                "sandwich": "sándwich",
-                "orange": "naranja",
-                "broccoli": "brócoli",
-                "carrot": "zanahoria",
-                "hot dog": "perrito caliente",
-                "pizza": "pizza",
-                "donut": "donut",
-                "cake": "tarta",
-                "chair": "silla",
-                "couch": "sofá",
-                "potted plant": "planta",
-                "bed": "cama",
-                "dining table": "mesa",
-                "toilet": "inodoro",
-                "tv": "televisión",
-                "laptop": "portátil",
-                "mouse": "ratón",
-                "remote": "mando a distancia",
-                "keyboard": "teclado",
-                "cell phone": "teléfono móvil",
-                "microwave": "microondas",
-                "oven": "horno",
-                "toaster": "tostadora",
-                "sink": "fregadero",
-                "refrigerator": "nevera",
-                "book": "libro",
-                "clock": "reloj",
-                "vase": "jarrón",
-                "scissors": "tijeras",
-                "teddy bear": "osito de peluche",
-                "hair drier": "secador de pelo",
-                "toothbrush": "cepillo de dientes",
-            }
-            
-            DIRECTION = {
-                "left": "izquierda",
-                "right": "derecha",
-                "center": "centro"
-            }
-            vocabulario.update(OBJETOS)
-            vocabulario.update(DIRECTION)
-            
-            for clave, texto in vocabulario.items():
-                    try:
-                            self._cache[clave] = self._sintentizar_chunk(texto)
-                    except Exception as e:
-                            logger.error(f"Error pre-sintentizando '{clave}': {e}")
-                            
-            if self._cache:
-                    primera = next(iter(self._cache.values()))
-                    with wave.open(io.BytesIO(primera), "rb") as w:
-                            self._wav_params = w.getparams()
+        vocabulario:dict[str, str] = {}
+        OBJETOS = {
+            "person": "persona",
+            "bicycle": "bicicleta",
+            "car": "coche",
+            "motorcycle": "moto",
+            "airplane": "avión",
+            "bus": "autobús",
+            "train": "tren",
+            "truck": "camión",
+            "boat": "barco",
+            "traffic light": "semáforo",
+            "fire hydrant": "boca de incendio",
+            "stop sign": "señal de stop",
+            "parking meter": "parquímetro",
+            "bench": "banco",
+            "bird": "pájaro",
+            "cat": "gato",
+            "dog": "perro",
+            "horse": "caballo",
+            "sheep": "oveja",
+            "cow": "vaca",
+            "elephant": "elefante",
+            "bear": "oso",
+            "zebra": "cebra",
+            "giraffe": "jirafa",
+            "backpack": "mochila",
+            "umbrella": "paraguas",
+            "handbag": "bolso",
+            "tie": "corbata",
+            "suitcase": "maleta",
+            "frisbee": "frisbee",
+            "skis": "esquís",
+            "snowboard": "snowboard",
+            "sports ball": "balón",
+            "kite": "cometa",
+            "baseball bat": "bate de béisbol",
+            "baseball glove": "guante de béisbol",
+            "skateboard": "monopatín",
+            "surfboard": "tabla de surf",
+            "tennis racket": "raqueta de tenis",
+            "bottle": "botella",
+            "wine glass": "copa de vino",
+            "cup": "taza",
+            "fork": "tenedor",
+            "knife": "cuchillo",
+            "spoon": "cuchara",
+            "bowl": "cuenco",
+            "banana": "plátano",
+            "apple": "manzana",
+            "sandwich": "sándwich",
+            "orange": "naranja",
+            "broccoli": "brócoli",
+            "carrot": "zanahoria",
+            "hot dog": "perrito caliente",
+            "pizza": "pizza",
+            "donut": "donut",
+            "cake": "tarta",
+            "chair": "silla",
+            "couch": "sofá",
+            "potted plant": "planta",
+            "bed": "cama",
+            "dining table": "mesa",
+            "toilet": "inodoro",
+            "tv": "televisión",
+            "laptop": "portátil",
+            "mouse": "ratón",
+            "remote": "mando a distancia",
+            "keyboard": "teclado",
+            "cell phone": "teléfono móvil",
+            "microwave": "microondas",
+            "oven": "horno",
+            "toaster": "tostadora",
+            "sink": "fregadero",
+            "refrigerator": "nevera",
+            "book": "libro",
+            "clock": "reloj",
+            "vase": "jarrón",
+            "scissors": "tijeras",
+            "teddy bear": "osito de peluche",
+            "hair drier": "secador de pelo",
+            "toothbrush": "cepillo de dientes",
+        }
+        
+        DIRECTION = {
+            "left": "izquierda",
+            "right": "derecha",
+            "center": "centro"
+        }
+        vocabulario.update(OBJETOS)
+        vocabulario.update(DIRECTION)
+        
+        for clave, texto in vocabulario.items():
+                try:
+                        self._cache[clave] = self._sintentizar_chunk(texto)
+                except Exception as e:
+                        logger.error(f"Error pre-sintentizando '{clave}': {e}")
+                        
+        if self._cache:
+                primera = next(iter(self._cache.values()))
+                with wave.open(io.BytesIO(primera), "rb") as w:
+                        self._wav_params = w.getparams()
 
     def _recortar_silencio(self, frames: bytes, umbral: int = 200) -> bytes:
-    """Elimina muestras de silencio al inicio y al final de un buffer PCM."""
+        """Elimina muestras de silencio al inicio y al final de un buffer PCM."""
         samples = np.frombuffer(frames, dtype=np.int16)
         mask = np.abs(samples) > umbral
         if not mask.any():
@@ -234,31 +234,31 @@ class Speaker:
         stream.close()
     
     def replay_message(self, message: str):
-            self._ready.wait()  # espera si el modelo aún no cargó
+        self._ready.wait()  # espera si el modelo aún no cargó
 
-            # Sintetizar a buffer en memoria
-            buffer = io.BytesIO()
-            with wave.open(buffer, "wb") as wav_file:
-                self._voice.synthesize_wav(message, wav_file)
-            buffer.seek(0) # Mueve el cursor al inicio
+        # Sintetizar a buffer en memoria
+        buffer = io.BytesIO()
+        with wave.open(buffer, "wb") as wav_file:
+            self._voice.synthesize_wav(message, wav_file)
+        buffer.seek(0) # Mueve el cursor al inicio
 
-            # Reproducir con pyaudio
-            with wave.open(buffer, "rb") as wav_file:
-                # Se crea el stream pyaudio
-                stream = self._pyaudio.open(
-                    format=self._pyaudio.get_format_from_width(wav_file.getsampwidth()), # bit por muestra
-                    channels=wav_file.getnchannels(), # Mono o Stereo 
-                    rate=wav_file.getframerate(), # Frecuencia de muestreo
-                    output=True # Indica que es salida
-                )
+        # Reproducir con pyaudio
+        with wave.open(buffer, "rb") as wav_file:
+            # Se crea el stream pyaudio
+            stream = self._pyaudio.open(
+                format=self._pyaudio.get_format_from_width(wav_file.getsampwidth()), # bit por muestra
+                channels=wav_file.getnchannels(), # Mono o Stereo 
+                rate=wav_file.getframerate(), # Frecuencia de muestreo
+                output=True # Indica que es salida
+            )
 
-                # Recoge todos los frames del audio y los lee en bytes para enviarlo a
-                # la tarjeta de sonido
-                stream.write(wav_file.readframes(wav_file.getnframes())) 
+            # Recoge todos los frames del audio y los lee en bytes para enviarlo a
+            # la tarjeta de sonido
+            stream.write(wav_file.readframes(wav_file.getnframes())) 
 
-                # Se cierra el stream para guardar recursos
-                stream.stop_stream()
-                stream.close()
+            # Se cierra el stream para guardar recursos
+            stream.stop_stream()
+            stream.close()
 
     def play_sound(self, frequency): 
         """Reproduce un archivo de sonido del sistema.
