@@ -178,7 +178,17 @@ class Speaker:
                     primera = next(iter(self._cache.values()))
                     with wave.open(io.BytesIO(primera), "rb") as w:
                             self._wav_params = w.getparams()
-            
+
+    def _recortar_silencio(self, frames: bytes, umbral: int = 200) -> bytes:
+    """Elimina muestras de silencio al inicio y al final de un buffer PCM."""
+        samples = np.frombuffer(frames, dtype=np.int16)
+        mask = np.abs(samples) > umbral
+        if not mask.any():
+            return frames
+        inicio = mask.argmax()
+        fin = len(mask) - mask[::-1].argmax()
+        return samples[inicio:fin].tobytes()
+
     def alert(self, obj: str, direction: str, distance: str):
         if not self._ready.is_set():
                 logger.warning("Speaker no esta listo")
@@ -193,14 +203,14 @@ class Speaker:
                         continue
                 buf = io.BytesIO(self._cache[clave])
                 with wave.open(buf, "rb") as wav:
-                        frames.append(wav.readframes(wav.getnframes()))
+                        frames.append(self._recortar_silencio(wav.readframes(wav.getnframes())))
         
         # Se agrega la distancia
         try:
             audio_dist = self._sintentizar_chunk(distance)
             buf = io.BytesIO(audio_dist)
             with wave.open(buf, "rb") as wav:
-                    frames.append(wav.readframes(wav.getnframes()))
+                    frames.append(self._recortar_silencio(wav.readframes(wav.getnframes())))
         except Exception as e:
             logger.error(f"Error sintetizando distancia '{distance}': {e}")
 
