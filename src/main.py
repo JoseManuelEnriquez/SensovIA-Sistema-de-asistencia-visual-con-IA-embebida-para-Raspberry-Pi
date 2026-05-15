@@ -99,7 +99,7 @@ def setup_logging():
     
     # Fichero
     if os.getenv("DEBUG"):
-        file_handler = logging.FileHandler("debug.log")
+        file_handler = logging.FileHandler("./logs/sdebug.log")
     else:
         file_handler = logging.handlers.RotatingFileHandler(
         "./logs/app.log",
@@ -143,7 +143,8 @@ def handler(event_queue: Queue, cmd_detector: Queue, cmd_alerts: Queue, log_queu
         except ValueError:
             logger.warning("No se puede procesar evento de la cola: Cola cerrada")
             sys.exit(1) 
-
+        except KeyboardInterrupt:
+            sys.exit(1)
         logger.debug(f"Procesando evento {event.type}")
         
         try:
@@ -160,8 +161,13 @@ async def output(cmd_alerts: Queue, log_queue: Queue, barrier, initialized_outpu
     logger = logging.getLogger(__name__)
     
     logger.info("Iniciado proceso interfaz de salida")
+    
     alert_controller = AlertController()
-    await alert_controller.initialize_ble()
+    try:
+        await alert_controller.initialize_ble()
+    except Exception:
+        sys.exit(1)
+        
     if not initialized_output.value:
         barrier.wait()
         initialized_output.value = True
