@@ -196,7 +196,7 @@ class Speaker:
                 return
         inicio = time.time()
         # Se agrega objeto y direccion
-        claves = [obj, direction]
+        claves = [obj, direction, distance]
         frames: list[bytes] = []
         for clave in claves:
                 if clave not in self._cache:
@@ -205,19 +205,11 @@ class Speaker:
                 buf = io.BytesIO(self._cache[clave])
                 with wave.open(buf, "rb") as wav:
                         frames.append(self._recortar_silencio(wav.readframes(wav.getnframes())))
-        
-        # Se agrega la distancia
-        try:
-            audio_dist = self._sintentizar_chunk(distance)
-            buf = io.BytesIO(audio_dist)
-            with wave.open(buf, "rb") as wav:
-                    frames.append(self._recortar_silencio(wav.readframes(wav.getnframes())))
-        except Exception as e:
-            logger.error(f"Error sintetizando distancia '{distance}': {e}")
 
         if not frames or self._wav_params is None:
                 return 
         fin = time.time()
+
         logger.debug(f"Tiempo de preparar mensaje: {fin - inicio}")
         self._reproducir_frames(frames)
            
