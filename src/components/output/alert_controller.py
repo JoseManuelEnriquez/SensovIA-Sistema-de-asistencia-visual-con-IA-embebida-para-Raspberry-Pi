@@ -90,10 +90,10 @@ class AlertController:
                 await self._vibration.play_vibration(vibration) 
                 
             if obj.severity == "medio" or obj.severity == "grave":
-                logger.debug("Alertando por mensaje")
-                distance = round(obj.distance, 1)
-                message: str = f"{obj.category} {obj.direction} {distance}"
-                self._speaker.replay_message(message)
+                logger.debug("Alertando por voz")
+                distance = str(round(obj.distance, 1))
+                logger.debug(f"distance: {type(distance)}")
+                self._speaker.alert(obj.category, obj.direction, distance)
                 logger.debug(f"Latencia {obj.category}: {time.time() - obj.timestamp}")
             
                 

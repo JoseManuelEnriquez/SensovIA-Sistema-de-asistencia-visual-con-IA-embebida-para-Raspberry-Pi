@@ -206,7 +206,6 @@ def watchdog(processes, process_definitions, logger, stop_event, lock):
         time.sleep(WATCHDOG_INTERVAL)
         if stop_event.is_set():
             break
-        logger.debug("Watchdog checkeando procesos")
         _check_processes(processes, process_definitions, logger, stop_event, lock)
 
 # ========================================
