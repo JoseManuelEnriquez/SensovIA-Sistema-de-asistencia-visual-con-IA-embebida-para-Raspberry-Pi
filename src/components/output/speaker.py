@@ -168,7 +168,7 @@ class Speaker:
             "left": "izquierda",
             "right": "derecha",
             "center": "centro"
-        
+	}        
         vocabulario.update(OBJETOS)
         vocabulario.update(DIRECTION)
         for clave, texto in vocabulario.items():
