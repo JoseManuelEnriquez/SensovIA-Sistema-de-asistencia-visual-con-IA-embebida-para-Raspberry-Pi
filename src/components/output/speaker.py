@@ -46,37 +46,43 @@ class Speaker:
         self._vol = 50
         self._voice = None
         self._pyaudio = pyaudio.PyAudio()
+        self._stream = None
         self._ready = threading.Event() # Para indicar cuando se carga el modelo
         self._cache = {} # Almacena str -> WAV. Sirve para tener sintetizado las frases y reducir latencias
         self._wav_params = None
-        threading.Thread(target=self._load_model, daemon=True).start()
+        threading.Thread(target=self._init_tts, daemon=True).start()
 
         self._set_volume(self._vol) # Configuramos por defecto 50
         self.replay_message("Sistema audio iniciado")
         
         logger.info("Speaker inicializado correctamente")
 
-    def _load_model(self):
+    def _init_tts(self):
         logger.info("Cargando modelo TTS")
-
         try:
             self._voice = PiperVoice.load(self._model_path)
         except Exception:
             logger.critical("Error al cargar modelo TTS")
-
         logger.info("Modelo cargado correctamente")
+
         self._presintetizar()
+        self._open_stream()
         logger.info("Pre-sintesis completada.")
         self._ready.set()  # modelo listo
     
-    def _sintentizar_chunk(self, texto: str) -> bytes:
-        buf = io.BytesIO()
-        with wave.open(buf, "wb") as wav_out:
-                self._voice.synthesize_wav(texto, wav_out)
-        return buf.getvalue()
-    
+    def _open_stream(self):
+        p = self._wav_params
+        self._stream = self._pyaudio.open(
+            format=self._pyaudio.get_format_from_width(p.sampwidth),
+            channels=p.nchannels,
+            rate=p.framerate,
+            output=True,
+            frames_per_buffer=512  # buffer pequeño = menos latencia
+        )
+
     def _presintetizar(self):
         vocabulario:dict[str, str] = {}
+        
         OBJETOS = {
             "person": "persona",
             "bicycle": "bicicleta",
@@ -159,84 +165,55 @@ class Speaker:
             "hair drier": "secador de pelo",
             "toothbrush": "cepillo de dientes",
         }
-        
         DIRECTION = {
             "left": "izquierda",
             "right": "derecha",
             "center": "centro"
         }
-        DISTANCIAS = {
-            "1":"uno",
-            "2":"dos",
-            "3":"tres",
-        }  # "0" al "10"
         vocabulario.update(OBJETOS)
         vocabulario.update(DIRECTION)
-        vocabulario.update(DISTANCIAS)
         for clave, texto in vocabulario.items():
-                try:
-                        self._cache[clave] = self._sintentizar_chunk(texto)
-                except Exception as e:
-                        logger.error(f"Error pre-sintentizando '{clave}': {e}")
+            try:
+                self._cache[clave] = self._sintentizar_chunk(texto)
+            except Exception as e:
+                logger.error(f"Error pre-sintentizando '{clave}': {e}")
                         
         if self._cache:
-                primera = next(iter(self._cache.values()))
-                with wave.open(io.BytesIO(primera), "rb") as w:
-                        self._wav_params = w.getparams()
+            primera = next(iter(self._cache.values()))
+            with wave.open(io.BytesIO(primera), "rb") as w:
+                self._wav_params = w.getparams()
 
-        with open("test_persona.wav", "wb") as f:
-            f.write(self._cache["person"])
-
-    def _recortar_silencio(self, frames: bytes, umbral: int = 200) -> bytes:
-        """Elimina muestras de silencio al inicio y al final de un buffer PCM."""
-        samples = np.frombuffer(frames, dtype=np.int16)
-        mask = np.abs(samples) > umbral
-        if not mask.any():
-            return frames
-        inicio = mask.argmax()
-        fin = len(mask) - mask[::-1].argmax()
-        return samples[inicio:fin].tobytes()
-
-    def alert(self, obj: str, direction: str, distance: str):
-        if not self._ready.is_set():
-                logger.warning("Speaker no esta listo")
-                return
-        inicio = time.time()
-        # Se agrega objeto y direccion
-        claves = [obj, direction, distance]
-        frames: list[bytes] = []
-        for clave in claves:
-                if clave not in self._cache:
-                        logger.warning(f"Fragmento no cacheado: '{clave}'")
-                        continue
-                buf = io.BytesIO(self._cache[clave])
-                with wave.open(buf, "rb") as wav:
-                        frames.append(self._recortar_silencio(wav.readframes(wav.getnframes())))
-
-        if not frames or self._wav_params is None:
-                return 
-        fin = time.time()
-
-        logger.debug(f"Tiempo de preparar mensaje: {fin - inicio}")
-        self._reproducir_frames(frames)
-           
+    def _sintentizar_chunk(self, texto: str) -> bytes:
+        buf = io.BytesIO()
+        with wave.open(buf, "wb") as wav_out:
+            self._voice.synthesize_wav(texto, wav_out)
+        return buf.getvalue()
+    
     def _reproducir_frames(self, frames: list[bytes]):
         inicio = time.time()
-        p = self._wav_params
-        stream = self._pyaudio.open(
-            format=self._pyaudio.get_format_from_width(p.sampwidth),
-            channels=p.nchannels,
-            rate=p.framerate,
-            output=True,
-        )
-        
+
         for chunk in frames:
-                stream.write(chunk)
-        stream.stop_stream()
+            self._stream.write(chunk)
+        
         fin = time.time()
         logger.debug(f"Tiempo de reproduccion: {fin - inicio}")
-        stream.close()
     
+    def _set_volume(self, volume):
+            """Aplica el nivel de volumen al dispositivo de audio del sistema.
+
+            Llama a amixer sobre el canal Master del dispositivo pulse para
+            establecer el volumen. Este cambio afecta al volumen del sistema,
+            no solo al proceso actual.
+
+            Args:
+                volume: Nivel de volumen a establecer, entre 0 y 100.
+            """
+            logger.debug("Cambiando volumen")
+            subprocess.run(
+                ["amixer", "-D", "pulse", "set", "Master", f"{volume}%"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+            )
+
     def replay_message(self, message: str):
         self._ready.wait()  # espera si el modelo aún no cargó
 
@@ -264,6 +241,35 @@ class Speaker:
             stream.stop_stream()
             stream.close()
 
+    def alert(self, obj: str, direction: str, distance: str):
+        if not self._ready.is_set():
+            logger.warning("Speaker no esta listo")
+            return
+        inicio = time.time()
+
+        claves = [obj, direction]
+        frames: list[bytes] = []
+
+        for clave in claves:
+            if clave not in self._cache:
+                logger.warning(f"Fragmento no cacheado: '{clave}'")
+                continue
+
+            buf = io.BytesIO(self._cache[clave])
+            with wave.open(buf, "rb") as wav:
+                frames.append(wav.readframes(wav.getnframes()))
+
+        buf = io.BytesIO(self._sintentizar_chunk(distance))
+        with wave.open(buf, "rb") as wav:
+            frames.append(wav.readframes(wav.getnframes()))
+    
+        if not frames or self._wav_params is None:
+            return 
+        fin = time.time()
+
+        logger.debug(f"Tiempo de preparar mensaje: {fin - inicio}")
+        self._reproducir_frames(frames)
+
     def play_sound(self, frequency): 
         """Reproduce un archivo de sonido del sistema.
         """
@@ -282,22 +288,6 @@ class Speaker:
         stream.write(wave.tobytes())
         stream.stop_stream()
         stream.close()
-
-    def _set_volume(self, volume):
-        """Aplica el nivel de volumen al dispositivo de audio del sistema.
-
-        Llama a amixer sobre el canal Master del dispositivo pulse para
-        establecer el volumen. Este cambio afecta al volumen del sistema,
-        no solo al proceso actual.
-
-        Args:
-            volume: Nivel de volumen a establecer, entre 0 y 100.
-        """
-        logger.debug("Cambiando volumen")
-        subprocess.run(
-            ["amixer", "-D", "pulse", "set", "Master", f"{volume}%"],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-        )
 
     def configure_vol(self, vol_action: VolumeAction):
         """Ajusta el volumen del sistema en pasos de 5 unidades.
@@ -323,5 +313,8 @@ class Speaker:
                     
     def __del__(self):
         logger.info("Cerrando speaker")
+        if self._stream:
+            self._stream.stop_stream()
+            self._stream.close()
         self._pyaudio.terminate()
 
