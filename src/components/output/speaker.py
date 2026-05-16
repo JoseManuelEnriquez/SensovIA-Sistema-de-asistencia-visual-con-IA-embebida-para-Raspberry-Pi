@@ -80,6 +80,21 @@ class Speaker:
             frames_per_buffer=512  # buffer pequeño = menos latencia
         )
 
+    def _generate_distance(self) -> dict[str, str]:
+        distancias = {}
+
+        for cm in range(30, 100, 10):
+            clave = f"{cm}"
+            distancias[clave] = f"{cm} cm"
+        
+        valor = 1.0
+        while valor <= 3.0:
+            clave = f"{valor:.1f}"
+            distancias[clave] = f"{int(valor)} m"
+            valor += 0.5
+        
+        return distancias
+
     def _presintetizar(self):
         vocabulario:dict[str, str] = {}
         OBJETOS = {
@@ -171,6 +186,7 @@ class Speaker:
 	}        
         vocabulario.update(OBJETOS)
         vocabulario.update(DIRECTION)
+        vocabulario.update(self._generate_distance())
         for clave, texto in vocabulario.items():
             try:
                 self._cache[clave] = self._sintentizar_chunk(texto)

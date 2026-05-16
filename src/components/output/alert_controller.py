@@ -91,7 +91,16 @@ class AlertController:
                 
             if obj.severity == "medio" or obj.severity == "grave":
                 logger.debug("Alertando por voz")
-                distance = str(round(obj.distance, 1))
+                
+                if obj.distance < 1.0:
+                    distance = round(obj.distance * 100 / 10) * 10
+                    distance = max(10, min(90, distance))
+                    distance = str(distance)
+                else:
+                    distance = round(obj.distance * 2) / 2
+                    distance = max(1.0, min(3.0, distance))
+                    distance = str(f"{distance:.1f}")
+                
                 self._speaker.alert(obj.category, obj.direction, distance)
                 logger.debug(f"Latencia {obj.category}: {time.time() - obj.timestamp}")
             
