@@ -106,17 +106,23 @@ def test_reproducir_mensaje(speaker, message):
     logger.info("Reproduccion del mensaje correcta")
 
 def test_reproducir_alert(speaker):
-    logger.info("— TEST 3: Reproduccion de mensaje —")
+    logger.info("— TEST 3: Reproduccion de alert —")
     try:
-        inicio = time.time()
-        speaker.alert("person","left","2")
-        fin = time.time()
-        logger.info(f"Latencia: {fin - inicio}")
+        casos = [
+            ("person", "left", "2"),
+            ("car", "right", "1"),
+            ("person", "center", "3"),
+            ("dog", "left", "1"),
+        ]
+        for obj, direction, distance in casos:
+            inicio = time.time()
+            speaker.alert(obj, direction, distance)
+            fin = time.time()
+            logger.info(f"Latencia [{obj} {direction} {distance}]: {fin - inicio:.3f}s")
     except Exception:
-        logger.error("Error al reproducir mensaje")
+        logger.error("Error al reproducir alert")
         raise
-    logger.info("Reproduccion del mensaje correcta")
-
+        
 def test_cambiar_volumen(speaker):
     """Verifica el correcto funcionamiento del control de volumen del Speaker.
  
