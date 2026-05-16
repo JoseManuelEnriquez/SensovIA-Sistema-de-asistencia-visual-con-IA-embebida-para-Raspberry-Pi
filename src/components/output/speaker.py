@@ -82,7 +82,6 @@ class Speaker:
 
     def _presintetizar(self):
         vocabulario:dict[str, str] = {}
-        
         OBJETOS = {
             "person": "persona",
             "bicycle": "bicicleta",
@@ -169,19 +168,28 @@ class Speaker:
             "left": "izquierda",
             "right": "derecha",
             "center": "centro"
-        }
+	}        
         vocabulario.update(OBJETOS)
         vocabulario.update(DIRECTION)
         for clave, texto in vocabulario.items():
             try:
                 self._cache[clave] = self._sintentizar_chunk(texto)
             except Exception as e:
-                logger.error(f"Error pre-sintentizando '{clave}': {e}")
-                        
+                logger.error(f"Error pre-sintentizando '{clave}': {e}")                
         if self._cache:
             primera = next(iter(self._cache.values()))
             with wave.open(io.BytesIO(primera), "rb") as w:
                 self._wav_params = w.getparams()
+
+    def _recortar_silencio(self, frames: bytes, umbral: int = 200) -> bytes:
+        """Elimina muestras de silencio al inicio y al final de un buffer PCM."""
+        samples = np.frombuffer(frames, dtype=np.int16)
+        mask = np.abs(samples) > umbral
+        if not mask.any():
+            return frames
+        inicio = mask.argmax()
+        fin = len(mask) - mask[::-1].argmax()
+        return samples[inicio:fin].tobytes()
 
     def _sintentizar_chunk(self, texto: str) -> bytes:
         buf = io.BytesIO()
