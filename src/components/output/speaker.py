@@ -89,8 +89,8 @@ class Speaker:
         
         valor = 1.0
         while valor <= 3.0:
-            clave = f"{valor:.1f}"
-            distancias[clave] = f"{int(valor)} m"
+            clave = f"{valor:.2f}"
+            distancias[clave] = f"{valor:.2f} m"
             valor += 0.5
         
         return distancias
@@ -183,7 +183,7 @@ class Speaker:
             "left": "izquierda",
             "right": "derecha",
             "center": "centro"
-	}        
+	    }        
         vocabulario.update(OBJETOS)
         vocabulario.update(DIRECTION)
         vocabulario.update(self._generate_distance())
@@ -271,7 +271,7 @@ class Speaker:
             return
         inicio = time.time()
 
-        claves = [obj, direction]
+        claves = [obj, direction, distance]
         frames: list[bytes] = []
 
         for clave in claves:
@@ -283,10 +283,6 @@ class Speaker:
             with wave.open(buf, "rb") as wav:
                 frames.append(wav.readframes(wav.getnframes()))
 
-        buf = io.BytesIO(self._sintentizar_chunk(distance))
-        with wave.open(buf, "rb") as wav:
-            frames.append(wav.readframes(wav.getnframes()))
-    
         if not frames or self._wav_params is None:
             return 
         fin = time.time()
