@@ -96,8 +96,16 @@ class EventHandler:
         if not isinstance(event, Event):
             logger.warning("Intento de procesamiento de una instancia diferente a Event")
             raise TypeError("El parametro event no es una instancia de la clase Event")
-
-        if event.type == EventType.TOGGLE_STATE:
+        
+        if event.type == EventType.INIT:
+            logger.info(f"Procesando evento {event.type}")
+            try:
+                # envio de señal al alert_controller para avisar que el sistema esta iniciado
+                self._alerts.put(event) 
+            except Exception:
+                logger.warning("Evento INIT descartado: Cola cerrada")
+                
+        elif event.type == EventType.TOGGLE_STATE:
             logger.info(f"Procesando evento {event.type}")
             self._event_toggle_state(event)
             

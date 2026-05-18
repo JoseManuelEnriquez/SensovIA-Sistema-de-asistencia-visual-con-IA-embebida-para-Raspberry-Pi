@@ -42,6 +42,10 @@ class AlertController:
 
     def toggle_state(self):
         self._state = not self._state
+        if self._state:
+            self._speaker.replay_message("Sistema activado")
+        else:
+            self._speaker.replay_message("Sistema en suspension")
 
     def change_vol(self, event_type: EventType):
         """Ajusta el volumen del altavoz según el tipo de evento recibido.
@@ -57,6 +61,8 @@ class AlertController:
         else:
             self._speaker.configure_vol(self._speaker.VolumeAction.DOWN)
 
+    def play_message(self, message: str):
+        self._speaker.replay_message(message)
 
     async def notify_alerts(self, objects: list):
         """Procesa y ejecuta las notificaciones para una lista de objetos detectados.

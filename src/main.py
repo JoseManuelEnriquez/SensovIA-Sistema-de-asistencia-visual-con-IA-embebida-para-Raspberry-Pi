@@ -180,7 +180,12 @@ async def output(cmd_alerts: Queue, log_queue: Queue, barrier, initialized_outpu
         
         while True:
             event = cmd_alerts.get()
-            if event.type == EventType.TOGGLE_STATE:
+
+            if event.type == EventType.INIT:
+                logger.debug("Evento INIT recibido")
+                alert_controller.play_message("Sistema iniciado. Funcionando")
+
+            elif event.type == EventType.TOGGLE_STATE:
                 logger.debug("Evento TOGGLE_STATE recibido")
                 alert_controller.toggle_state()
             
@@ -290,6 +295,7 @@ def main():
         logger.info("SISTEMA INICIALIZADO. Entrando en funcionamiento...")
         logger.info("=" * 60)
         
+        event_queue.put(Event(EventType.INIT, None))
         while True:
             try:
                 event: Event = cmd_detector.get_nowait()

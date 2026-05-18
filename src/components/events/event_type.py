@@ -5,3 +5,4 @@ class EventType(Enum):
     VOL_UP = 1
     VOL_DOWN = 2
     DETECTION = 3
+    INIT = 4
