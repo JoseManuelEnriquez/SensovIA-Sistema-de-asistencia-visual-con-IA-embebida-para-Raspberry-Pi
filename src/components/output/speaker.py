@@ -262,7 +262,11 @@ class Speaker:
 
             # Recoge todos los frames del audio y los lee en bytes para enviarlo a
             # la tarjeta de sonido
-            stream.write(wav_file.readframes(wav_file.getnframes())) 
+            raw_frames = wav_file.readframes(wav_file.getnframes())
+            audio_array = np.frombuffer(raw_frames, dtype=np.int16)
+            audio_array = (audio_array * self._volume).astype(np.int16)
+
+            stream.write(audio_array.tobytes()) 
 
             # Se cierra el stream para guardar recursos
             stream.stop_stream()
@@ -295,7 +299,6 @@ class Speaker:
         """Reproduce un archivo de sonido del sistema.
         """
         subprocess.Popen(['paplay', '/usr/share/sounds/freedesktop/stereo/bell.oga'])
-
 
     def configure_vol(self, vol_action: VolumeAction):
         """Ajusta el volumen del sistema en pasos de 5 unidades.
