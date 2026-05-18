@@ -3,6 +3,7 @@ from .vibration import Vibration
 from components.events import EventType
 import time
 import logging
+import subprocess
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +56,8 @@ class AlertController:
             self._speaker.configure_vol(self._speaker.VolumeAction.UP)
         else:
             self._speaker.configure_vol(self._speaker.VolumeAction.DOWN)
+        subprocess.Popen(['paplay', '/usr/share/sounds/freedesktop/stereo/bell.oga'])
+
 
     async def notify_alerts(self, objects: list):
         """Procesa y ejecuta las notificaciones para una lista de objetos detectados.
@@ -102,7 +105,7 @@ class AlertController:
                     distance = str(f"{distance:.1f}")
                 
                 self._speaker.alert(obj.category, obj.direction, distance)
-                logger.info(f"Latencia {obj.category}: {time.time() - obj.timestamp}")
+                logger.debug(f"Latencia {obj.category}: {time.time() - obj.timestamp}")
             
                 
 
