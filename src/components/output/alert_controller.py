@@ -56,7 +56,6 @@ class AlertController:
             self._speaker.configure_vol(self._speaker.VolumeAction.UP)
         else:
             self._speaker.configure_vol(self._speaker.VolumeAction.DOWN)
-        subprocess.Popen(['paplay', '/usr/share/sounds/freedesktop/stereo/bell.oga'])
 
 
     async def notify_alerts(self, objects: list):

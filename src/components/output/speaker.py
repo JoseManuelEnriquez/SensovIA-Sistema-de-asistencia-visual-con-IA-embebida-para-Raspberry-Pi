@@ -291,24 +291,11 @@ class Speaker:
         logger.debug(f"Tiempo de preparar mensaje: {fin - inicio}")
         self._reproducir_frames(frames)
 
-    def play_sound(self, frequency): 
+    def play_sound(self): 
         """Reproduce un archivo de sonido del sistema.
         """
+        subprocess.Popen(['paplay', '/usr/share/sounds/freedesktop/stereo/bell.oga'])
 
-        duration = 0.2
-        sample_rate=44100
-
-        t = np.linspace(0, duration, int(sample_rate * duration), False)
-        wave = (np.sin(2 * np.pi * frequency * t) * self._vol * 32767).astype(np.int16)
-        
-        fade = np.linspace(1, 0, len(wave))
-        wave = (wave * fade * self._vol * 32767).astype(np.int16)
-
-        # Reproducir
-        stream = self._pyaudio.open(format=pyaudio.paInt16, channels=1, rate=sample_rate, output=True)
-        stream.write(wave.tobytes())
-        stream.stop_stream()
-        stream.close()
 
     def configure_vol(self, vol_action: VolumeAction):
         """Ajusta el volumen del sistema en pasos de 5 unidades.
@@ -325,12 +312,12 @@ class Speaker:
             if self._vol < 100:
                 self._vol += 5
                 self._set_volume(self._vol)
-                self.play_sound(880)
+                self.play_sound()
         else:  # DOWN
             if self._vol > 0:
                 self._vol -= 5
                 self._set_volume(self._vol)
-                self.play_sound(880)
+                self.play_sound()
                     
     def __del__(self):
         logger.info("Cerrando speaker")
