@@ -102,7 +102,7 @@ class AlertController:
                     distance = str(f"{distance:.1f}")
                 
                 self._speaker.alert(obj.category, obj.direction, distance)
-                logger.debug(f"Latencia {obj.category}: {time.time() - obj.timestamp}")
+                logger.info(f"Latencia {obj.category}: {time.time() - obj.timestamp}")
             
                 
 

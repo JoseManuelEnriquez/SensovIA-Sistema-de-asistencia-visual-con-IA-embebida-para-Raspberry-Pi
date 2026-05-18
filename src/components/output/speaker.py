@@ -42,7 +42,7 @@ class Speaker:
         """
         logger.info("Inicializando speaker")
 
-        self._model_path = "src/components/output/model/es_ES-carlfm-x_low.onnx"
+        self._model_path = "src/components/output/model/es_ES-davefx-medium.onnx"
         self._vol = 50
         self._voice = None
         self._pyaudio = pyaudio.PyAudio()
@@ -75,7 +75,7 @@ class Speaker:
         self._stream = self._pyaudio.open(
             format=self._pyaudio.get_format_from_width(p.sampwidth),
             channels=p.nchannels,
-            rate=p.framerate,
+            rate=int(p.framerate * 1.2),
             output=True,
             frames_per_buffer=512  # buffer pequeño = menos latencia
         )
@@ -84,13 +84,14 @@ class Speaker:
         distancias = {}
 
         for cm in range(30, 100, 10):
-            clave = f"{cm}"
-            distancias[clave] = f"{cm} cm"
+            clave = str(cm)
+            distancias[clave] = f"{clave}"
         
         valor = 1.0
         while valor <= 3.0:
-            clave = f"{valor:.2f}"
-            distancias[clave] = f"{valor:.2f} m"
+            redondeo = round(valor, 2)
+            clave = str(redondeo)
+            distancias[clave] = f"{clave}"
             valor += 0.5
         
         return distancias
@@ -189,13 +190,15 @@ class Speaker:
         vocabulario.update(self._generate_distance())
         for clave, texto in vocabulario.items():
             try:
-                self._cache[clave] = self._sintentizar_chunk(texto)
+                buf = io.BytesIO(self._sintentizar_chunk(texto))
+                with wave.open(buf, "rb") as wav:
+                    if self._wav_params is None: # solo recogemos los parametros del primero
+                        self._wav_params = wav.getparams()
+                    pcm = wav.readframes(wav.getnframes())
+
+                self._cache[clave] = self._recortar_silencio(pcm) 
             except Exception as e:
                 logger.error(f"Error pre-sintentizando '{clave}': {e}")                
-        if self._cache:
-            primera = next(iter(self._cache.values()))
-            with wave.open(io.BytesIO(primera), "rb") as w:
-                self._wav_params = w.getparams()
 
     def _recortar_silencio(self, frames: bytes, umbral: int = 200) -> bytes:
         """Elimina muestras de silencio al inicio y al final de un buffer PCM."""
@@ -279,9 +282,7 @@ class Speaker:
                 logger.warning(f"Fragmento no cacheado: '{clave}'")
                 continue
 
-            buf = io.BytesIO(self._cache[clave])
-            with wave.open(buf, "rb") as wav:
-                frames.append(wav.readframes(wav.getnframes()))
+            frames.append(self._cache[clave])
 
         if not frames or self._wav_params is None:
             return 

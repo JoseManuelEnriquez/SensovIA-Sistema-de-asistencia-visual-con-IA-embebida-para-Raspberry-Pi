@@ -45,7 +45,7 @@ from components.output.speaker import Speaker
 # =================================================================
 
 logging.basicConfig(
-    level=logging.DEBUG,
+    level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s — %(message)s",
     handlers=[
         logging.StreamHandler(sys.stdout),
@@ -109,10 +109,10 @@ def test_reproducir_alert(speaker):
     logger.info("— TEST 3: Reproduccion de alert —")
     try:
         casos = [
-            ("person", "left", "2"),
-            ("car", "right", "1"),
-            ("person", "center", "3"),
-            ("dog", "left", "1"),
+            ("person", "left", "2.0"),
+            ("car", "right", "1.0"),
+            ("person", "center", "3.0"),
+            ("dog", "left", "1.0"),
         ]
         for obj, direction, distance in casos:
             inicio = time.time()
