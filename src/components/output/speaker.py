@@ -264,7 +264,7 @@ class Speaker:
             # la tarjeta de sonido
             raw_frames = wav_file.readframes(wav_file.getnframes())
             audio_array = np.frombuffer(raw_frames, dtype=np.int16)
-            audio_array = (audio_array * self._volume).astype(np.int16)
+            audio_array = (audio_array * (self._volume/100)).astype(np.int16)
 
             stream.write(audio_array.tobytes()) 
 
