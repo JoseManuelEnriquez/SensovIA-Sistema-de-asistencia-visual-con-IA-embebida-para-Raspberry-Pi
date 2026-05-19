@@ -60,7 +60,7 @@ class EventHandler:
         
         # Para control de alertas redundantes
         self._alert_history: set = set()
-        self._repetition_threshold: int = 10 # cambiar en un futuro
+        self._repetition_threshold: int = 10 
         self._last_time: float = 0.0
         logger.info("Manejador de eventos inicializado")
 

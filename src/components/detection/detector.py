@@ -42,7 +42,7 @@ class DetectorCameraOak(IDetector):
             una detección. Por defecto ``0.7``.
     """
 
-    CONF_THRESHOLD: float = 0.7
+    CONF_THRESHOLD: float = 0.8
 
     def __init__(self):
         """Inicializa el detector, construye el pipeline y carga la configuración.

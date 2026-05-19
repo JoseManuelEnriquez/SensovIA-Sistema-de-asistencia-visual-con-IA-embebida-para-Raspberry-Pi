@@ -83,7 +83,7 @@ class AlertController:
                 Si el objeto esta en algun lateral (izquierda o derecha) -> sonora
                 Si el objeto esta en frente y a cierta distancia -> sonora 
             '''       
-            logger.debug(f"Alertando: {obj.category}")
+            logger.info(f"{obj.category} | {obj.confidence} |{obj.distance} | {obj.direction} | {obj.severity} | {obj.score}")
             if obj.distance >= 0.2 and obj.distance < 1.0:
                 vibration = Vibration.TypeVibration.FAST   
             elif obj.distance >= 1.0 and obj.distance < 2.0:
@@ -97,7 +97,7 @@ class AlertController:
             if vibration != 0 and obj.direction == "center":
                 await self._vibration.play_vibration(vibration) 
                 
-            if obj.severity == "medio" or obj.severity == "grave":
+            if (obj.severity == "medio" and obj.distance > 1.0) or obj.severity == "grave":
                 logger.debug("Alertando por voz")
                 
                 if obj.distance < 1.0:
