@@ -1,93 +1,175 @@
-# Sistema de Asistencia para Personas Ciegas
-## Descripción del Sistema de Asistencia para Personas Ciegas
+# SensovIA 🦯
 
-El sistema está diseñado bajo una arquitectura modular basada en componentes independientes. Cada subsistema cumple una función específica y se comunica con los demás a través de un gestor de eventos centralizado, lo que permite un mantenimiento sencillo y una escalabilidad robusta.
+> **Sistema de asistencia para personas con discapacidad visual basado en Inteligencia Artificial**
 
-## Estructura General del Sistema
+SensovIA es un sistema embebido de asistencia en tiempo real diseñado para personas ciegas o con baja visión. Ejecutándose sobre **Raspberry Pi**, combina detección de objetos mediante IA, retroalimentación auditiva por síntesis de voz (TTS) y alertas hápticas por vibración para proporcionar una percepción espacial del entorno de forma segura y autónoma.
 
-El proyecto se divide en cuatro grandes bloques funcionales:
-1. Subsistema de Entrada (input_subsystem): Captura las interacciones físicas del usuario.
-2. Subsistema de Detección (detection_subsystem): Procesa el entorno mediante Inteligencia Artificial.
-3. Subsistema de Eventos (events_subsystem): Actúa como el cerebro integrador y orquestador.
-4. Subsistema de Salida (output_subsystem): Proporciona retroalimentación auditiva al usuario.
+---
 
-## Análisis Detallado de los Subsistemas
+## 📋 Tabla de Contenidos
 
-### 1. Subsistema de Entrada (input_subsystem)
+- [Características](#características)
+- [Arquitectura del Sistema](#arquitectura-del-sistema)
+- [Requisitos de Hardware](#requisitos-de-hardware)
+- [Requisitos de Software](#requisitos-de-software)
+- [Instalación](#instalación)
+- [Estructura del Proyecto](#estructura-del-proyecto)
+- [Uso](#uso)
+- [Tests](#tests)
 
-Este componente constituye la interfaz táctil del usuario. Está diseñado para ser un sistema reactivo, lo que significa que no consume recursos hasta que el usuario interactúa físicamente con el dispositivo.
+---
 
-- **Responsabilidad:** Monitorizar los pines GPIO asignados a los botones físicos y asegurar que cada pulsación sea única y limpia (filtrado de ruido).
+## ✨ Características
 
-- **Mecánica de Funcionamiento:**
-    - **Gestión por Interrupciones:** El sistema configura los pines en modo de escucha de eventos (detección de flanco de bajada o subida). Esto permite que el procesador se dedique a la detección por IA mientras el hardware "despierta" al código solo cuando es necesario.
-    - **Funciones Callback:** Cada botón tiene vinculada una función de retorno (callback). Al activarse la interrupción, la callback se ejecuta de forma asíncrona.
-    - **Notificación Centralizada:** Una vez validada la pulsación, la callback emite una señal o mensaje hacia el events_subsystem, delegando la decisión de qué hacer a la lógica central.
+- 🔍 **Detección de objetos en tiempo real** con inferencia ejecutada directamente en el chip Myriad X de la cámara OAK-D vía DepthAI
+- 🗣️ **Síntesis de voz (TTS)** con Piper para describir objetos y su posición
+- 📳 **Alertas hápticas** con patrones de vibración según nivel de riesgo
+- 🧠 **Sistema de puntuación de riesgo** que prioriza obstáculos por posición, gravedad y distancia
+- ⌨️ **Interfaz física** mediante botones GPIO con detección por interrupciones (sin polling)
+- 🔌 **Arquitectura modular** basada en eventos desacoplados
+- ⚡ **Inferencia offloaded** a la NPU de la OAK-D, liberando completamente la CPU de la Raspberry Pi
 
-- **Dependencias:**
-    - RPi.GPIO==0.7.1
+---
 
-### 2. Subsistema de Detección (detection_subsystem)
+## 🏛️ Arquitectura del Sistema
 
-Este componente es el encargado de la percepción espacial del usuario. No se limita a identificar objetos, sino que interpreta el entorno para evaluar el nivel de peligro en tiempo real.
+SensovIA se divide en cuatro subsistemas independientes que se comunican a través de un gestor de eventos centralizado:
 
-- **Responsabilidad:** Cargar el modelo de IA, procesar los frames de la cámara y devolver etiquetas de objetos.
+```
+┌─────────────────────────────────────────────────────────────┐
+│                        main.py (Event Loop)                 │
+└──────────┬──────────────────────────────────────────────────┘
+           │
+    ┌──────▼──────────────────────────────────────┐
+    │          events_subsystem (Cola FIFO)        │
+    └───┬───────────┬─────────────────────────────┘
+        │           │
+┌───────▼──────┐  ┌─▼──────────────┐  ┌──────────────────────┐
+│ input_       │  │ detection_      │  │ output_              │
+│ subsystem    │  │ subsystem       │  │ subsystem            │
+│              │  │                 │  │                      │
+│ Botones GPIO │  │ OAK-D + Myriad X│  │ TTS + Vibración      │
+│ Interrupciones│  │ Inferencia local│  │ Beeps / Voz / Motor  │
+└──────────────┘  └─────────────────┘  └──────────────────────┘
+```
 
-- **Mecánica de Funcionamiento:**
+### Scoring de Riesgo
 
-    - **Captura y Preprocesamiento:** Se adquieren los frames de la cámara y se normalizan (cambio de tamaño, ajuste de color y tensores) para que sean compatibles con la entrada del modelo de IA.
+Cada objeto detectado recibe una puntuación **P = W_pos + W_grav + W_dist** que determina la urgencia de la alerta:
 
-    - **Inferencia de IA:** El modelo procesa la imagen para localizar objetos. Aquí es donde entra en juego tu archivo en la carpeta model/.
+| Variable   | Valor           | Puntos |
+|------------|-----------------|--------|
+| Posición   | Centro          | 3 pts  |
+|            | Lateral         | 1 pt   |
+| Gravedad   | Alta            | 3 pts  |
+|            | Media           | 2 pts  |
+|            | Baja            | 1 pt   |
+| Distancia  | d < 1 m         | 4 pts  |
+|            | 1 m ≤ d ≤ 3 m   | 2 pts  |
+|            | d > 3 m         | 0 pts  |
 
-    - **Categorización por Niveles de Riesgo:**
-        - **Leve:** Objetos detectados en el entorno que no obstruyen la trayectoria inmediata (ej. un banco a un lado).
-        - **Medio:** Objetos en la trayectoria pero a una distancia segura, o que requieren atención (ej. una persona caminando hacia el usuario).
-        - **Grave:** Obstáculos inminentes o peligros críticos que requieren una acción inmediata (ej. un escalón, un vehículo muy cerca o una pared frontal).
+---
 
-    - **Cálculo Espacial:**
-        - **Posición:** Determina si el objeto está a la izquierda, centro o derecha del campo visual.
-        - **Distancia:** Estimación métrica para saber a qué distancia real se encuentra el peligro.
+## 🔧 Requisitos de Hardware
 
-- **Dependencias:**
+- Raspberry Pi 4/5 (recomendado) o compatible
+- **Cámara OAK-D** (Luxonis) — la inferencia del modelo se ejecuta en su chip Myriad X (NPU)
+- Altavoz o auriculares (salida de audio)
+- Motor de vibración o actuador háptico (GPIO)
+- Botones físicos conectados a pines GPIO
 
-### 3. Subsistema de Eventos (events_subsystem)
+---
 
-Funciona como un Middleware. Su objetivo es desacoplar los componentes para que no dependan directamente entre sí.
+## 💻 Requisitos de Software
 
-- **Responsabilidad:** Centralizar, almacenar y priorizar todas las señales generadas por los subsistemas de entrada y detección para su posterior procesamiento.
+- Python 3.10+
+- Sistema operativo: Raspberry Pi OS / Ubuntu 22.04+
+- Dependencias principales:
 
-- **Mecánica de Funcionamiento:**
-    - **Función recibirEvento:** Todos los subsistemas tienen acceso a este método. Cuando un componente detecta algo (ej. una pulsación o un obstáculo), emite un Objeto Evento (que contiene un tipo de evento y datos adicionales) y lo "empuja" hacia una cola sincronizada.
+| Librería          | Versión      | Uso                                        |
+|-------------------|--------------|--------------------------------------------|
+| `depthai`         | 3.5.0        | Comunicación con OAK-D y ejecución del modelo en Myriad X |
+| `opencv-python`   | 4.13.0.92    | Procesamiento de frames recibidos de la cámara |
+| `piper-tts`       | 1.4.2        | Síntesis de voz                            |
+| `rpi-lgpio`       | 0.6          | Control GPIO (botones y vibración)         |
+| `numpy`           | 1.26.4       | Operaciones numéricas                      |
 
-    - **Cola de Eventos (Queue):** Utiliza una estructura de datos tipo FIFO (First-In, First-Out) que garantiza que ningún evento se pierda si varios ocurren al mismo tiempo.
+---
 
-    - **Event Loop (en main.py):** El hilo principal del sistema ejecuta un bucle infinito que monitoriza la cola. Al detectar un objeto evento, lo extrae, analiza su contenido y ejecuta la lógica de negocio correspondiente (ej. llamar al subsistema de salida).
+## 🚀 Instalación
 
-    - **Scoring de Objetos:** Cada evento recibido es evaluado mediante una heurística que suma pesos según tres variables:
-        - **Ubicación (Wpos​):** Centro (3 pts), Lateral (1 pt).
+### 1. Clonar el repositorio
 
-        - **Gravedad (Wgrav​):** Alta (3 pts), Media (2 pts), Baja (1 pt).
+```bash
+git clone https://github.com/JoseManuelEnriquez/TFG.git
+cd TFG
+```
 
-        - **Proximidad (Wdist​):** d < 1m (4 pts), 1m ≤ d ≤ 3m (2 pts), d > 3m (0 pts).
+### 2. Crear entorno virtual (recomendado)
 
-        **Cálculo de Puntuación (P):** P=Wpos​+Wgrav​+Wdist​
+```bash
+python3 -m venv venv
+source venv/bin/activate
+```
 
-- **Dependencias:**
+### 3. Instalar dependencias
 
-### 4. Subsistema de Salida (output_subsystem) 
+```bash
+pip install -r requirements.txt
+```
 
-Transforma la información procesada en una respuesta que el usuario pueda percibir.
+### 4. Configurar hardware
 
-- **Responsabilidad:** Su función es traducir las decisiones lógicas del gestor de eventos en estímulos sensoriales que el usuario ciego pueda interpretar de forma rápida y segura.
+Conecta los botones y el motor de vibración a los pines GPIO según la configuración definida en `src/input_subsystem/`.
 
-- **Mecánica de Funcionamiento:** El subsistema actúa bajo demanda del main.py y aplica una lógica de priorización y selección de canal:
-    - **Recepción de Orden:** Recibe un comando que especifica el objeto detectado, su posición y, lo más importante, su nivel de riesgo.
+---
 
-    - **Selección de Alerta:**
-        - **Alerta Sonora (Voz/Beeps):** Utilizada para información descriptiva (ej. "Silla a la derecha") o avisos de riesgo leve/medio. Puede usar síntesis de voz (TTS) o tonos de frecuencia variable según la distancia.
+## 📁 Estructura del Proyecto
 
-        - **Alerta Háptica (Vibración):** Reservada para situaciones de Riesgo Grave o como refuerzo en entornos ruidosos. La intensidad o el patrón de vibración (pulso corto, largo, constante) indica la urgencia del peligro.
-        
-    - **Gestión de Colas de Salida:** Asegura que si llegan dos mensajes seguidos, se reproduzcan en orden o que el mensaje de mayor riesgo interrumpa al de menor importancia.
+```
+TFG/
+├── src/
+│   ├── input_subsystem/       # Gestión de botones GPIO
+│   ├── detection_subsystem/   # Detección de objetos con IA
+│   ├── events_subsystem/      # Cola de eventos y orquestador
+│   └── output_subsystem/      # Salida de voz y vibración
+├── docs/                      # Documentación del proyecto
+├── scripts/                   # Scripts auxiliares
+├── tests/                     # Tests unitarios y de integración
+├── requirements.txt           # Dependencias Python
+├── pytest.ini                 # Configuración de tests
+└── README.md
+```
 
-- **Dependencias:**
+---
+
+## ▶️ Uso
+
+```bash
+python src/main.py
+```
+
+El sistema iniciará el bucle de eventos principal. Los botones físicos activarán distintas funcionalidades (detección, descripción del entorno, modo de emergencia, etc.) según la configuración del `input_subsystem`.
+
+---
+
+## 🧪 Tests
+
+El proyecto usa **pytest** con soporte para mocks:
+
+```bash
+# Ejecutar todos los tests
+pytest
+
+# Ejecutar con salida detallada
+pytest -v
+
+# Ejecutar un módulo específico
+pytest tests/test_detection.py
+```
+
+---
+
+## 📄 Licencia
+
+Este proyecto fue desarrollado como **Trabajo de Fin de Grado (TFG)** por José Manuel Enríquez.
