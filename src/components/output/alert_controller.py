@@ -90,9 +90,7 @@ class AlertController:
                 vibration = Vibration.TypeVibration.SLOW
             else:
                 vibration = 0
-            
-            if vibration == 0:
-                logger.debug("No se activa vibracion")
+                await self._vibration.play_vibration(Vibration.TypeVibration.STOP)
             
             if vibration != 0 and obj.direction == "center":
                 await self._vibration.play_vibration(vibration) 

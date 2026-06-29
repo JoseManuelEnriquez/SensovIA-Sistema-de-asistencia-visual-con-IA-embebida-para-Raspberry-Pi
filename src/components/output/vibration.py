@@ -19,6 +19,7 @@ class Vibration:
     """
 
     class TypeVibration(Enum):
+        STOP = 0
         FAST = 1
         SLOW = 2
 
