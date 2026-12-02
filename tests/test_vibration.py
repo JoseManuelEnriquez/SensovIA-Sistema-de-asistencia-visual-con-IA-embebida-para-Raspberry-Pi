@@ -81,7 +81,7 @@ async def main_async():
 
     logger.info("- TEST 2: Reproducir vibracion rapida -")
     await test_play_vibration(vibration, vibration.TypeVibration.FAST) 
-    time.sleep(1) # Para que no se solapen
+    time.sleep(5) # Para que no se solapen
     logger.info("- TEST 3: Reproducir vibracion lenta -")
     await test_play_vibration(vibration, vibration.TypeVibration.SLOW) 
 

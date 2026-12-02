@@ -49,8 +49,8 @@ class InputInterface:
         try:
             # Configuración de pines y tiempos de pulsación
             self._button_sleep: Button = Button(pin_gpio=17, time=2)
-            self._button_vol_up: Button = Button(pin_gpio=27, time=0)
-            self._button_vol_down: Button = Button(pin_gpio=22, time=0)
+            self._button_vol_up: Button = Button(pin_gpio=26, time=0)
+            self._button_vol_down: Button = Button(pin_gpio=27, time=0)
             
             # Configuración de interrupciones de hardware
             self._button_sleep.configure_interrupt(GPIO.FALLING, self._callback_sleep)
