@@ -19,8 +19,8 @@ class Vibration:
     """
 
     class TypeVibration(Enum):
-        FAST = 1
-        SLOW = 2
+        FAST = 2
+        SLOW = 1
 
     def __init__(self):
         """Inicializa la pulsera con configuración por defecto."""
