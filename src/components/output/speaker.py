@@ -75,7 +75,7 @@ class Speaker:
         self._stream = self._pyaudio.open(
             format=self._pyaudio.get_format_from_width(p.sampwidth),
             channels=p.nchannels,
-            rate=int(p.framerate * 1.2),
+            rate=int(p.framerate),
             output=True,
             frames_per_buffer=512  # buffer pequeño = menos latencia
         )
