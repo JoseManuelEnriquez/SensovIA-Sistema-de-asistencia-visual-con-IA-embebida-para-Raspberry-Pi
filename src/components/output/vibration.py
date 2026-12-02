@@ -19,9 +19,8 @@ class Vibration:
     """
 
     class TypeVibration(Enum):
-        STOP = 0
-        FAST = 1
-        SLOW = 2
+        FAST = 2
+        SLOW = 1
 
     def __init__(self):
         """Inicializa la pulsera con configuración por defecto."""
@@ -107,12 +106,16 @@ class Vibration:
         Raises:
             Exception: Si el cliente no está instanciado o no está conectado.
         """
-        if not self._client or not self._client.is_connected:
-            logger.warning("Cliente desconectado: Escritura fallida")
-            logger.info("Intentando reconexion")
-            self.init_ble()
-        await self._client.write_gatt_char(self._write_char_uuid, bytes([data]), response=False)
-        logger.info(f"Dato enviado: {data}")
+        try:
+            if not self._client or not self._client.is_connected:
+                logger.warning("Cliente desconectado: Escritura fallida")
+                logger.info("Intentando reconexion")
+                self.init_ble()
+            await self._client.write_gatt_char(self._write_char_uuid, bytes([data]), response=False)
+            logger.info(f"Dato enviado: {data}")
+        except Exception:
+            logger.warning("Excepcion BleakDBusError")
+            await self._client.connect()
 
     async def disconnect(self):
         """Desconecta el cliente BLE del dispositivo.

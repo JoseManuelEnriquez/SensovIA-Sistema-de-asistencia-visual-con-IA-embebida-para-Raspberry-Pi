@@ -18,8 +18,10 @@ from components.input import InputInterface
  
 # Intervalo en segundos entre comprobaciones del watchdog
 WATCHDOG_INTERVAL = 5
+
 # Segundos de espera antes de forzar la terminacion de un proceso colgado
 WATCHDOG_KILL_TIMEOUT = 3
+
 # Numero de procesos que tienen que llegar a la barrera
 NUM_PROCESS = 3
 
@@ -52,7 +54,7 @@ def _check_processes(processes: dict, process_definitions: list, logger, stop_ev
         for name, proc in list(processes.items()):
             if not proc.is_alive():
                 if stop_event.is_set():
-                    break  # no relanzar si estamos apagando
+                    break  # no relanzar; estamos apagando
                 exit_code = proc.exitcode
                 logger.warning(f"Proceso '{name}' caido (exit code: {exit_code}). Relanzando...")
     
@@ -234,6 +236,15 @@ def main():
     # ========================================
     
     '''
+    Inicializamos todas las colas necesarias:
+    
+    - event_queue es la cola que comparten todos y donde se envian los eventos generados por 
+      cualquier subsistema
+    - cmd_detector y cmd_alerts son colas de comandos que envia el manejador a los subsistemas.
+
+    La barrier es necesaria para mandar el aviso del sistema inicializado cuando todos 
+    los subsistemas estan activos en el proceso de inicializacion. 
+
     Configuramos la cola de eventos con un tam de 2 para que no se llene de eventos 
     deteccion antiguos y mantener los recientes.
     '''
@@ -242,7 +253,15 @@ def main():
     cmd_alerts: Queue = Queue()
     barrier = Barrier(NUM_PROCESS)
     
-    # Flags para controlar si watchdog relanza algun proceso
+    '''
+    Estas flags son necesarias para relanzar los procesos. En el momento de 
+    inicializar cada proceso, hace una llamada a la barrier. Cuando se relance, si se produce esa
+    llamada, se quedaria bloqueado esperando que los demas procesos hagan la llamada. Para evitar
+    este bloqueo, se utiliza esta flag para que solo se llame a barrier.wait en la inicializacion.
+    
+    Solo necesito la flag en dos procesos porque GPIO es por interrupciones y y la inferencia se hace
+    en el hilo principal.
+    '''
     initialized_handler = multiprocessing.Value(ctypes.c_bool, False)
     initialized_output  = multiprocessing.Value(ctypes.c_bool, False)
 
@@ -257,10 +276,9 @@ def main():
     input_interface = InputInterface(event_queue=event_queue)
     
     '''
-    Definicion de los subsistemas como (nombre, funcion, args)
-    para poder relanzarlos desde el watchdog.
+    Definicion de los subsistemas como (nombre, funcion, args) para poder relanzarlos desde el watchdog.
 
-    No se inicializa en un proceso el subsistema de inferencia por un error de hardware.
+    No se inicializa en un proceso el subsistema de inferencia por un error de comparticion de recursos:
     Cuando se inicializa el detector con la camara en un proceso se queda bloqueado por
     no poder compartir el recurso de USB-C entre el main y el proceso hijo.
     ''' 
